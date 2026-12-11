@@ -1,0 +1,219 @@
+/*
+ * HTMLonly manifest: every page on the site and how it is organised.
+ *
+ * Generated from the files/ folder by scripts/sync.py (the GitHub Action runs
+ * it on every push). Folders in files/ become folders here; .html files become
+ * pages. You can still edit titles, descriptions and tags in this file: the
+ * script keeps them.
+ */
+window.HTMLONLY_MANIFEST = {
+  "site": {
+    "name": "HTMLonly",
+    "tagline": "Anything is possible in HTML.",
+    "repo": "",
+    "tags": {
+      "red": "Favourites",
+      "orange": "Featured",
+      "yellow": "In Progress",
+      "green": "Polished",
+      "blue": "Utility",
+      "purple": "Playable",
+      "gray": "Archived"
+    }
+  },
+  "folders": [
+    {
+      "id": "Cinematic",
+      "name": "Cinematic"
+    },
+    {
+      "id": "Classic",
+      "name": "Classic"
+    },
+    {
+      "id": "Games",
+      "name": "Games"
+    },
+    {
+      "id": "Indexes",
+      "name": "Indexes"
+    },
+    {
+      "id": "Utility",
+      "name": "Utility"
+    }
+  ],
+  "pages": [
+    {
+      "file": "files/Cinematic/hornet-fight.html",
+      "title": "Hornet vs Vanguard",
+      "description": "Hornet vs Vanguard: The Summit.",
+      "tags": [
+        "purple",
+        "orange"
+      ],
+      "icon": "🐝",
+      "color": "#f59e0b",
+      "thumb": "thumbs/hornet-fight.jpg",
+      "folder": "Cinematic",
+      "size": 15234785,
+      "modified": "2026-12-02T12:40:01Z"
+    },
+    {
+      "file": "files/Classic/claude-video-styles.html",
+      "title": "Video Styles",
+      "description": "A gallery of video styles.",
+      "tags": [],
+      "icon": "🎞️",
+      "color": "#8b5cf6",
+      "thumb": "thumbs/claude-video-styles.jpg",
+      "folder": "Classic",
+      "size": 573658,
+      "modified": "2026-12-02T16:49:27Z"
+    },
+    {
+      "file": "files/Classic/CyberSys-OS-Refined.html",
+      "title": "CyberSys OS",
+      "description": "Sys Computer: a whole operating system, in one HTML file.",
+      "tags": [
+        "orange"
+      ],
+      "icon": "💾",
+      "color": "#14b8a6",
+      "thumb": "thumbs/cybersys-os-refined.jpg",
+      "folder": "Classic",
+      "size": 7179557,
+      "modified": "2026-12-02T16:06:43Z"
+    },
+    {
+      "file": "files/Classic/learning-deck.html",
+      "title": "Learning Deck",
+      "description": "Learn, practise and test your knowledge with interactive 3D cards.",
+      "tags": [
+        "green"
+      ],
+      "icon": "🧠",
+      "color": "#f97316",
+      "thumb": "thumbs/learning-deck.jpg",
+      "folder": "Classic",
+      "size": 1136129,
+      "modified": "2026-11-27T13:02:58Z"
+    },
+    {
+      "file": "files/Games/retro.html",
+      "title": "Retro Arcade",
+      "description": "A retro arcade in a single file.",
+      "tags": [
+        "purple"
+      ],
+      "icon": "👾",
+      "color": "#a855f7",
+      "thumb": "thumbs/retro.jpg",
+      "folder": "Games",
+      "size": 102295,
+      "modified": "2026-11-27T13:41:08Z"
+    },
+    {
+      "file": "files/Games/VOID.html",
+      "title": "VOID — The Last Light",
+      "description": "VOID, the stable build.",
+      "tags": [
+        "purple",
+        "red"
+      ],
+      "icon": "🌌",
+      "color": "#6366f1",
+      "thumb": "thumbs/void.jpg",
+      "folder": "Games",
+      "size": 1083364,
+      "modified": "2026-11-16T17:49:33Z"
+    },
+    {
+      "file": "files/Games/VOID_nightly.html",
+      "title": "VOID (nightly)",
+      "description": "Nightly build of VOID. Work in progress.",
+      "tags": [
+        "yellow"
+      ],
+      "icon": "🌙",
+      "color": "#475569",
+      "thumb": "thumbs/void-nightly.jpg",
+      "folder": "Games",
+      "size": 15606346,
+      "modified": "2026-12-04T16:59:43Z"
+    },
+    {
+      "file": "files/Indexes/AI_Model_Calendar_Nov_2026.html",
+      "title": "AI Model Calendar",
+      "description": "An interactive calendar of major US and China AI model releases, November 2022 to November 2026.",
+      "tags": [
+        "gray"
+      ],
+      "icon": "📅",
+      "color": "#10b981",
+      "thumb": "thumbs/ai-model-calendar-verified-nov-2026.jpg",
+      "folder": "Indexes",
+      "size": 108790,
+      "modified": "2026-11-24T20:56:00Z"
+    },
+    {
+      "file": "files/Indexes/repowave_clean_index.html",
+      "title": "Repo Index",
+      "description": "An archive of GitHub repositories that went viral, 2022–2026.",
+      "tags": [
+        "gray"
+      ],
+      "icon": "📈",
+      "color": "#22c55e",
+      "thumb": "thumbs/repowave-clean-index.jpg",
+      "folder": "Indexes",
+      "size": 75628,
+      "modified": "2026-11-15T17:04:15Z"
+    },
+    {
+      "file": "files/Utility/image-to-pdf.html",
+      "title": "IMG/PDF Studio",
+      "description": "Pixel Image to PDF Studio: turn images into a PDF, right in the browser.",
+      "tags": [
+        "blue"
+      ],
+      "icon": "🖼️",
+      "color": "#ef4444",
+      "thumb": "thumbs/image-to-pdf.jpg",
+      "folder": "Utility",
+      "size": 40881,
+      "modified": "2026-11-24T14:27:19Z"
+    },
+    {
+      "file": "files/Utility/Research_AI_Plagiarism.html",
+      "title": "Folio — Manuscript Integrity",
+      "description": "Folio: manuscript integrity review studio (v5.1).",
+      "tags": [
+        "blue",
+        "green"
+      ],
+      "icon": "📑",
+      "color": "#0ea5e9",
+      "thumb": "thumbs/folio-research-integrity-studio-v5-1.jpg",
+      "folder": "Utility",
+      "size": 212791,
+      "modified": "2026-10-18T18:44:11Z"
+    },
+    {
+      "file": "files/Utility/voiceover-pattern-reels.html",
+      "title": "Motion Studio Pro",
+      "description": "Pattern & Narration Studio.",
+      "tags": [
+        "blue"
+      ],
+      "icon": "🎬",
+      "color": "#ec4899",
+      "thumb": "thumbs/motion-studio-pro.jpg",
+      "folder": "Utility",
+      "size": 91195,
+      "modified": "2026-11-24T20:57:58Z"
+    }
+  ],
+  "layout": {},
+  "ignore": []
+};

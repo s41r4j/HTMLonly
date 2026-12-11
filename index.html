@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HTMLonly: anything is possible in HTML</title>
+<meta name="description" content="A file explorer for single-file HTML experiments: games, tools and everything in between. A tribute to HTML, made by s41r4j.">
+<meta name="author" content="s41r4j (s41r4j.in)">
+<meta name="theme-color" content="#1c1c1e" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="HTMLonly">
+<meta property="og:title" content="HTMLonly">
+<meta property="og:description" content="Anything is possible in HTML.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="stylesheet" href="assets/finder.css?v=8">
+<script>
+  /* Apply the saved theme before first paint, so there is no flash. */
+  (function () {
+    var d = document.documentElement, p = {};
+    try { p = (JSON.parse(localStorage.getItem('htmlonly:v1') || '{}') || {}).prefs || {}; } catch (e) {}
+    var t = p.theme || 'auto';
+    if (t === 'auto') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    /* the style follows the visitor's system (Windows, Linux or Mac) until they pick one */
+    var u = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '') + ' ' + navigator.userAgent;
+    var os = /Win/i.test(u) ? 'win' : /iPhone|iPad|iPod|Mac/i.test(u) ? 'mac' : /Linux|X11|CrOS|Android|Ubuntu|BSD/i.test(u) ? 'ubuntu' : 'mac';
+    d.dataset.theme = t;
+    d.dataset.accent = p.accent || 'blue';
+    d.dataset.wp = p.wallpaper || 'bloom';
+    d.dataset.skin = (p.skinPicked && p.skin) || os;
+  })();
+</script>
+</head>
+<body class="solo">
+  <div id="desk">
+    <div id="wall"></div>
+    <header id="menubar" role="menubar"></header>
+    <div id="widgets"></div>
+    <main id="windows"></main>
+    <nav id="dock" aria-label="Dock"></nav>
+    <div id="toasts" aria-live="polite"></div>
+  </div>
+  <noscript>
+    <div class="noscript">
+      <h1>HTMLonly</h1>
+      <p>This Finder needs JavaScript. The pages themselves are plain HTML files in this repository.</p>
+    </div>
+  </noscript>
+  <script src="manifest.js?v=3"></script>
+  <script src="assets/finder.js?v=9"></script>
+</body>
+</html>
