@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Thought</title>
+<meta name="description" content="A slow blog about ideas worth keeping.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Crimson+Pro:ital,wght@0,400;0,500;0,600;1,400&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;0,6..72,800;1,6..72,500&display=swap" rel="stylesheet">
+<script>
+/* ============================================================
+   PAPER & INK — generated textures (no image files needed).
+   Tweak the numbers below to make the paper rougher or smoother.
+   ============================================================ */
+(function(){
+  const PAPER = { grain: .9, relief: 1.15, cotton: .75, stains: .45, fibers: .16 };
+  const url = s => `url("data:image/svg+xml,${encodeURIComponent(s)}")`;
+  const css = document.documentElement.style;
+  const X = "xmlns='http://www.w3.org/2000/svg'";
+  // 1. tactile relief: noise lit from the top-left so the grain looks embossed
+  css.setProperty('--tex-relief', url(`<svg ${X} width='420' height='420'><filter id='f' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='${PAPER.grain}' numOctaves='3' seed='11' stitchTiles='stitch'/><feDiffuseLighting lighting-color='#fff' surfaceScale='${PAPER.relief}' diffuseConstant='1.12'><feDistantLight azimuth='235' elevation='63'/></feDiffuseLighting></filter><rect width='100%' height='100%' filter='url(#f)'/></svg>`));
+  css.setProperty('--tex-cotton', url(`<svg ${X} width='600' height='600'><filter id='f' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='.03' numOctaves='5' seed='21' stitchTiles='stitch'/><feDiffuseLighting lighting-color='#fff' surfaceScale='${PAPER.cotton}' diffuseConstant='1.1'><feDistantLight azimuth='235' elevation='66'/></feDiffuseLighting></filter><rect width='100%' height='100%' filter='url(#f)'/></svg>`));
+  // 2. soft stains / mottling, like aged watercolour paper
+  css.setProperty('--tex-stain', url(`<svg ${X} width='1100' height='1100'><filter id='f' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='.0032' numOctaves='5' seed='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .52  0 0 0 0 .4  0 0 0 0 .22  0 0 0 ${1.5*PAPER.stains} ${-.62*PAPER.stains}'/></filter><rect width='100%' height='100%' filter='url(#f)'/></svg>`));
+  // 3. long paper fibres
+  css.setProperty('--tex-fiber', url(`<svg ${X} width='700' height='700'><filter id='f' x='0' y='0' width='100%' height='100%'><feTurbulence type='turbulence' baseFrequency='.012 .05' numOctaves='1' seed='9' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .45  0 0 0 0 .36  0 0 0 0 .22  0 0 0 ${-3*PAPER.fibers} ${.32*PAPER.fibers}'/></filter><rect width='100%' height='100%' filter='url(#f)'/></svg>`));
+  // 4. watercolour highlighter washes with brushy, uneven edges
+  const wash = (color, seed) => url(`<svg ${X} viewBox='0 0 240 48' preserveAspectRatio='none'><filter id='f' x='-5%' y='-15%' width='110%' height='130%'><feTurbulence type='fractalNoise' baseFrequency='.03 .14' numOctaves='3' seed='${seed}' result='t'/><feDisplacementMap in='SourceGraphic' in2='t' scale='9' result='d'/><feTurbulence type='fractalNoise' baseFrequency='.05 .2' numOctaves='2' seed='${seed+3}' result='m'/><feColorMatrix in='m' values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.1 1.3' result='a'/><feComposite in='d' in2='a' operator='in'/></filter><path d='M6 10 Q60 4 120 7 T234 9 L232 40 Q170 45 110 41 T8 39 Z' fill='${color}' filter='url(#f)'/></svg>`);
+  css.setProperty('--wash-blue',   wash('#b3cbe8', 2));
+  css.setProperty('--wash-orange', wash('#f4c29a', 5));
+  css.setProperty('--wash-green',  wash('#c6dbb4', 8));
+  css.setProperty('--wash-mask',   wash('#000', 12));
+})();
+</script>
+<style>
+/* ============================================================
+   THE THOUGHT  ·  theme
+   Content lives in blog.json (or the embedded copy at the bottom).
+   You normally never need to touch this file.
+   ============================================================ */
+:root{
+  --paper:#f1ebdf; --paper-2:#e8dfcd; --scrap:#e9e0cd;
+  --ink:#1f1b16; --ink-2:#463f35; --muted:#7a7266; --line:#c4b9a6;
+  --blue:#bfd2ea; --orange:#f6cba5; --green:#d0e1c3;
+  --blue-ink:#4f6f9c; --orange-ink:#b86a2c; --green-ink:#5b7f45;
+  --arrow:#6c84a8;
+  --display:"Newsreader", "Libre Caslon Text", Georgia, serif;
+  --serif:"Crimson Pro", "Iowan Old Style", Georgia, serif;
+  --hand:"Caveat", "Segoe Print", cursive;
+  --mono:"Courier Prime", "Courier New", ui-monospace, monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:var(--serif); font-size:20px; line-height:1.6;
+  background-image:var(--tex-relief), var(--tex-cotton), var(--tex-fiber), var(--tex-stain);
+  background-blend-mode:multiply, multiply, normal, normal;
+  -webkit-font-smoothing:antialiased; min-height:100vh;
+}
+/* paper grain + soft vignette */
+/* warm, slightly burnt edges of the sheet */
+body::before{
+  content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 42%, transparent 60%, rgba(128,92,42,.12) 100%),
+    linear-gradient(90deg, rgba(110,80,40,.09), transparent 9%, transparent 91%, rgba(110,80,40,.09));
+  box-shadow:inset 0 0 120px rgba(120,86,40,.13);
+}
+h1,h2,h3,.brand,.row h2,.pn b{font-family:var(--display)}
+/* ink pressed into paper */
+h1,h2,h3,.brand{filter:url(#ink); text-shadow:0 0 .6px rgba(31,27,22,.55)}
+a{color:inherit}
+::selection{background:var(--orange)}
+.wrap{max-width:1260px; margin:0 auto; padding:0 28px; position:relative; z-index:1}
+
+/* ---------- highlighter ---------- */
+.hl{
+  background:var(--wash-orange) center/100% 100% no-repeat;
+  padding:.06em .34em .04em; margin:0 -.1em;
+  -webkit-box-decoration-break:clone; box-decoration-break:clone;
+}
+.hl.blue{background-image:var(--wash-blue)} .hl.green{background-image:var(--wash-green)} .hl.orange{background-image:var(--wash-orange)}
+.wash{
+  background:var(--w, var(--wash-blue)) 0 88%/100% 62% no-repeat;
+  padding:0 .14em; margin:0 -.14em;
+  -webkit-box-decoration-break:clone; box-decoration-break:clone;
+}
+
+/* ---------- top bar ---------- */
+.topbar{display:flex; align-items:center; justify-content:space-between; gap:20px; padding:22px 0 8px; flex-wrap:wrap}
+.brand{font-weight:800; font-size:24px; text-decoration:none; letter-spacing:-.01em}
+.brand .wash{--c:var(--blue)}
+.nav{display:flex; gap:6px; flex-wrap:wrap; align-items:center}
+.nav a{text-decoration:none; padding:3px 12px; font-size:19.5px; color:var(--ink-2)}
+.nav a:hover{background:var(--wash-blue) center/100% 100% no-repeat}
+.nav a.on{background:var(--wash-orange) center/100% 100% no-repeat; color:var(--ink)}
+
+/* ---------- hero ---------- */
+.hero{display:grid; grid-template-columns:minmax(0,1.45fr) minmax(0,.75fr); gap:20px; padding:36px 0 10px; position:relative}
+.hero h1{font-size:clamp(52px,8.6vw,128px); line-height:1; font-weight:800; margin:0; letter-spacing:-.02em; white-space:nowrap}
+.hero h2{font-size:clamp(30px,5vw,66px); line-height:1.05; font-weight:700; margin:.12em 0 .35em; letter-spacing:-.015em}
+.lede{font-size:clamp(20px,2.1vw,28px); line-height:1.42; color:var(--ink-2); max-width:660px; margin:0}
+.notes{position:relative; min-height:220px}
+.notes .scribble{
+  position:absolute; right:0; top:10px; font-family:var(--hand); font-size:clamp(30px,3.4vw,46px); line-height:1.15;
+  transform:rotate(-11deg); transform-origin:right top; text-align:left; color:var(--ink)
+}
+.notes .scribble div:nth-child(2){margin-left:.9em}
+.notes svg.big-arrow{position:absolute; top:150px; left:-22%; width:122%; height:170px; overflow:visible}
+.fade{opacity:0; animation:fade .4s 2.3s forwards} @keyframes fade{to{opacity:1}}
+.draw{stroke-dasharray:1600; stroke-dashoffset:1600; animation:draw 2.4s .3s ease forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+
+/* ---------- section titles ---------- */
+.kicker{font-family:var(--hand); font-size:36px; margin:46px 0 0; display:flex; align-items:center; gap:14px; line-height:1}
+.kicker svg{width:70px; height:20px}
+
+/* ---------- staircase ---------- */
+.stairs{display:grid; grid-template-columns:repeat(var(--cols),minmax(0,1fr)); align-items:start; margin-top:26px; position:relative}
+.step{
+  display:flex; flex-direction:column; align-items:stretch; padding:0 16px 8px; position:relative;
+  border-left:1.5px dashed var(--line); text-decoration:none; color:inherit; margin-top:var(--off,0);
+}
+.step:first-child{border-left:0}
+.step .hop{position:absolute; top:-34px; left:-52px; width:70px; height:34px; color:var(--ink-2); overflow:visible}
+.step:first-child .hop{display:none}
+.step h3{font-size:clamp(20px,1.8vw,26px); line-height:1.15; margin:0; text-align:center; font-weight:700}
+.step .lvl{text-align:center; font-size:17px; color:var(--ink-2); margin-top:2px}
+.step .excerpt{text-align:center; font-size:17.5px; line-height:1.4; color:var(--ink-2); margin:6px 0 0}
+.step .icon{display:block; width:62px; height:62px; margin:12px auto 4px; color:var(--ink)}
+.step:hover h3 span{background:var(--w) center/100% 100% no-repeat}
+.step:hover .scrap-wrap{transform:translateY(-4px) rotate(var(--rot,0deg))}
+.fold{margin:14px 0 10px; border-top:1.5px dashed var(--line); position:relative; height:16px}
+.fold::after{content:""; position:absolute; left:50%; top:-1px; height:14px; border-left:1px dashed var(--muted)}
+.fold::before{content:""; position:absolute; left:calc(50% - 3px); top:11px; border:3.5px solid transparent; border-top-color:var(--muted)}
+.label{text-align:center; padding:8px 14px 10px; margin:0 auto; background:var(--w, var(--wash-orange)) center/100% 100% no-repeat; line-height:1.25; max-width:100%}
+.label b{display:block; font-weight:600; font-size:18.5px}
+.label span{font-size:16.5px; color:var(--ink-2)}
+.step.next .icon{width:84px; height:84px}
+.step.next .ghost{background:var(--tex-relief), var(--scrap); background-blend-mode:multiply; padding:16px; margin-top:12px}
+
+/* torn paper scraps */
+.scrap-wrap{filter:drop-shadow(1px 3px 3px rgba(70,48,18,.2)); transition:transform .25s ease; transform:rotate(var(--rot,0deg)); margin-top:14px}
+.scrap{background:var(--tex-relief), var(--scrap); background-blend-mode:multiply; padding:16px 14px 18px; margin:0; font-family:var(--mono); font-size:12.5px; line-height:1.55; white-space:pre; overflow:hidden; color:#2c2924}
+.scrap.quote{font-family:var(--hand); font-size:25px; line-height:1.15; white-space:normal; text-align:center; padding:20px 14px}
+
+/* code colours */
+.k{color:#3a5f9c} .s{color:#4d7a39} .c{color:#958b7b; font-style:italic} .n{color:#b05c2a}
+
+/* ---------- bars ---------- */
+.bars{display:grid; gap:14px; margin:72px 0 10px}
+.bar{display:grid; grid-template-columns:190px minmax(0,1fr); align-items:center; gap:10px}
+.bar > b{font-weight:600; font-size:18px}
+.track{
+  display:flex; align-items:center; gap:16px; padding:11px 46px; font-size:18.5px;
+  -webkit-mask:var(--wash-mask) center/100% 100% no-repeat; mask:var(--wash-mask) center/100% 100% no-repeat;
+  background:linear-gradient(90deg, var(--blue), color-mix(in srgb,var(--blue) 40%, transparent) 45%, color-mix(in srgb,var(--orange) 55%, transparent) 72%, var(--orange));
+}
+.track .line{flex:1; height:1.2px; background:var(--ink); position:relative; min-width:30px}
+.track .line::after{content:""; position:absolute; right:-1px; top:-5px; border:5.5px solid transparent; border-left:9px solid var(--ink); border-right:0}
+.signal{display:inline-flex; gap:3px; align-items:flex-end; height:22px; margin-left:8px}
+.signal i{width:5px; background:var(--ink-2); display:block}
+
+/* ---------- buttons ---------- */
+.more{display:inline-block; margin:34px 0 0; font-family:var(--hand); font-size:30px; text-decoration:none; padding:0 .3em}
+.more:hover .hl{--c:var(--blue)}
+
+/* ---------- archive ---------- */
+.page-head{padding:44px 0 6px}
+.page-head h1{font-size:clamp(44px,7vw,84px); line-height:1; margin:0; font-weight:800; letter-spacing:-.02em}
+.page-head p{color:var(--ink-2); font-size:20px; margin:.5em 0 0}
+.tools{display:flex; gap:18px; flex-wrap:wrap; align-items:center; margin:26px 0 8px}
+.search{
+  font:inherit; font-size:19px; background:transparent; border:0; border-bottom:1.5px dashed var(--ink-2);
+  padding:6px 2px; min-width:260px; outline:none; color:var(--ink)
+}
+.search:focus{border-bottom-style:solid}
+.chips{display:flex; gap:8px; flex-wrap:wrap}
+.chip{font:inherit; font-size:15px; padding:2px 12px; border:1.2px dashed var(--line); border-radius:14px 8px 16px 9px; background:transparent; cursor:pointer; text-decoration:none; color:var(--ink-2)}
+.chip:hover{border-color:var(--ink-2)}
+.chip.on{background:var(--wash-orange) center/100% 100% no-repeat; border-color:transparent; color:var(--ink)}
+.year{font-family:var(--hand); font-size:40px; margin:34px 0 0; line-height:1}
+.row{display:grid; grid-template-columns:130px 64px minmax(0,1fr); gap:18px; padding:20px 0; border-bottom:1.5px dashed var(--line); text-decoration:none; color:inherit; align-items:start}
+.row time{font-family:var(--mono); font-size:13px; color:var(--muted); padding-top:8px}
+.row .icon{width:54px; height:54px}
+.row h2{margin:0; font-size:27px; line-height:1.2; font-weight:700}
+.row:hover h2 span{background:var(--w) center/100% 100% no-repeat}
+.row p{margin:4px 0 6px; color:var(--ink-2)}
+.tags{display:flex; gap:10px; flex-wrap:wrap; font-family:var(--mono); font-size:12.5px; color:var(--muted)}
+.empty{font-family:var(--hand); font-size:30px; padding:40px 0; color:var(--ink-2)}
+
+/* ---------- article ---------- */
+.progress{position:fixed; top:0; left:0; height:4px; width:0; z-index:20; background:linear-gradient(90deg,var(--blue),var(--orange))}
+.article{max-width:760px; margin:0 auto; padding:30px 0 20px}
+.back{font-family:var(--hand); font-size:26px; text-decoration:none; color:var(--ink-2)}
+.back:hover{color:var(--ink)}
+.article .meta-top{display:flex; gap:14px; align-items:center; margin-top:28px; color:var(--ink-2)}
+.article .meta-top .icon{width:58px; height:58px; color:var(--ink)}
+.num{font-family:var(--hand); font-size:30px; line-height:1}
+.article h1{font-size:clamp(40px,6.2vw,74px); line-height:1.02; margin:.25em 0 .1em; font-weight:800; letter-spacing:-.02em}
+.article .sub{font-size:22px; color:var(--ink-2)}
+.meta{display:flex; gap:16px; flex-wrap:wrap; font-family:var(--mono); font-size:13px; color:var(--muted); padding:16px 0; margin:18px 0 26px; border-top:1.5px dashed var(--line); border-bottom:1.5px dashed var(--line)}
+.meta a{text-decoration:none} .meta a:hover{color:var(--ink)}
+.prose{font-size:22px; line-height:1.66}
+.prose > p:first-of-type::first-letter{float:left; font-size:3.7em; line-height:.82; font-weight:800; padding:.06em .1em 0 0}
+.prose h2{font-size:32px; line-height:1.2; margin:1.6em 0 .4em; font-weight:700}
+.prose h3{font-size:25px; margin:1.4em 0 .3em}
+.prose code{font-family:var(--mono); font-size:.8em; background:color-mix(in srgb, var(--scrap) 85%, #d8ccb5); padding:.12em .35em; border-radius:3px}
+.prose a{text-decoration-color:var(--orange-ink); text-decoration-thickness:2px; text-underline-offset:3px}
+.prose ul,.prose ol{padding-left:1.3em} .prose li{margin:.3em 0}
+.prose ul li::marker{content:"~  "; color:var(--orange-ink); font-family:var(--hand)}
+.prose blockquote{margin:1.6em 0; padding:.1em 0 .1em 26px; border-left:4px solid var(--orange); font-family:var(--hand); font-size:36px; line-height:1.15}
+.prose blockquote cite{display:block; font-family:var(--serif); font-style:normal; font-size:16px; color:var(--muted); margin-top:8px}
+.prose figure{margin:1.8em 0}
+.prose figure .scrap{font-size:15px; overflow-x:auto}
+.prose figcaption{font-family:var(--hand); font-size:22px; color:var(--ink-2); text-align:center; margin-top:8px}
+.prose img{max-width:100%; display:block; margin:0 auto; filter:sepia(.15)}
+.prose hr{border:0; border-top:1.5px dashed var(--line); margin:2.2em 0}
+.sticky{margin:1.8em 0; filter:drop-shadow(1px 4px 4px rgba(70,48,18,.18)); transform:rotate(-.8deg)}
+.sticky > div{background:var(--tex-relief), var(--c); background-blend-mode:multiply; padding:18px 22px; font-size:18px; line-height:1.55}
+.sticky > div::before{content:"note \2192"; display:block; font-family:var(--hand); font-size:24px; line-height:1; margin-bottom:4px}
+.mini-steps{display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); margin:2em 0; align-items:end}
+.mini-steps > div{border-left:1.5px dashed var(--line); padding:0 10px; font-size:15px; line-height:1.35; text-align:center}
+.mini-steps > div:first-child{border-left:0}
+.mini-steps b{display:block; font-size:17px; margin-bottom:4px}
+.mini-steps i{font-family:var(--hand); font-style:normal; font-size:24px; color:var(--blue-ink); display:block}
+.author{display:flex; gap:16px; align-items:center; margin:50px 0 10px; padding:20px; background:var(--tex-relief), var(--scrap); background-blend-mode:multiply; border-radius:4px 12px 6px 10px}
+.author .av{width:58px; height:58px; border-radius:50%; background:var(--wash-blue) center/140% 140%; font-family:var(--display); display:grid; place-items:center; font-weight:800; font-size:24px; flex:none}
+.author p{margin:0; font-size:16px; color:var(--ink-2)}
+.pn{display:grid; grid-template-columns:1fr 1fr; gap:24px; margin:30px 0}
+.pn a{text-decoration:none; padding:16px 0; border-top:1.5px dashed var(--line)}
+.pn a small{font-family:var(--hand); font-size:22px; color:var(--muted); display:block}
+.pn a b{font-size:20px}
+.pn a:hover b{background:var(--wash-orange) center/100% 100% no-repeat}
+.pn .r{text-align:right}
+
+/* ---------- footer ---------- */
+footer{margin-top:80px; padding:28px 0 40px; border-top:1.5px dashed var(--line); display:flex; justify-content:space-between; gap:20px; flex-wrap:wrap; color:var(--ink-2); font-size:17.5px}
+footer nav{display:flex; gap:16px; flex-wrap:wrap}
+footer a{text-decoration:none} footer a:hover{background:var(--wash-blue) center/100% 100% no-repeat}
+.err{max-width:720px; margin:80px auto; background:var(--tex-relief), var(--scrap); background-blend-mode:multiply; padding:26px 30px; font-size:17px}
+.err pre{font-family:var(--mono); font-size:13px; white-space:pre-wrap; color:#a33}
+
+/* ---------- responsive ---------- */
+@media (max-width:1100px){
+  .stairs{--cols:3 !important; row-gap:46px}
+  .step{margin-top:0 !important}
+  .step:nth-child(3n+1){border-left:0}
+  .step .hop{display:none}
+}
+@media (max-width:760px){
+  body{font-size:17px}
+  .wrap{padding:0 18px}
+  .hero{grid-template-columns:1fr; padding-top:20px}
+  .notes{min-height:120px}
+  .notes .scribble{position:relative; transform:rotate(-6deg); right:auto; top:auto; margin:10px 0 0 30px}
+  .notes svg.big-arrow{display:none}
+  .stairs{--cols:1 !important; row-gap:30px}
+  .step{border-left:0 !important; border-top:1.5px dashed var(--line); padding-top:26px}
+  .step:first-child{border-top:0}
+  .bar{grid-template-columns:1fr}
+  .track{flex-wrap:wrap; font-size:15px}
+  .row{grid-template-columns:1fr; gap:4px}
+  .row .icon{display:none}
+  .prose{font-size:18.5px}
+  .pn{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){ .draw{animation:none; stroke-dashoffset:0} .scrap-wrap{transition:none} }
+@media print{ body::before,.topbar,.progress,.pn,footer nav{display:none} }
+</style>
+</head>
+<body>
+<!-- hand-drawn wobble filter used by icons & washes -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="rough"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter>
+  <filter id="ink" x="-2%" y="-5%" width="104%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="5" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G"/></filter>
+</svg>
+<div class="progress" id="progress"></div>
+<div class="wrap">
+  <header class="topbar" id="topbar"></header>
+  <main id="app" aria-live="polite"></main>
+  <footer id="footer"></footer>
+</div>
+
+<script>
+/* ============================================================
+   CONFIG — where the content comes from.
+   1. If blog.json sits next to this file on a web server, it is used.
+   2. Otherwise (e.g. opened by double-click) the embedded copy below is used.
+   ============================================================ */
+const DATA_URL = 'blog.json';
+
+/* ---------------- helpers ---------------- */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLORS = ['blue','orange','green'];
+const col = c => COLORS.includes(c) ? c : 'orange';
+const slugify = s => String(s).toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+
+function seeded(str){ let h = 1779033703 ^ str.length; for (let i=0;i<str.length;i++){h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h<<13 | h>>>19;}
+  return () => { h = Math.imul(h ^ h>>>16, 2246822507); h = Math.imul(h ^ h>>>13, 3266489909); h ^= h>>>16; return (h>>>0)/4294967296; }; }
+function torn(seed){
+  const r = seeded(String(seed)), p = [], j = n => (r()*n).toFixed(1);
+  for (let x=0; x<=100; x+=4) p.push(`${x}% ${j(4)}px`);
+  for (let y=8; y<=92; y+=12) p.push(`calc(100% - ${j(3)}px) ${y}%`);
+  for (let x=100; x>=0; x-=4) p.push(`${x}% calc(100% - ${j(4)}px)`);
+  for (let y=92; y>=8; y-=12) p.push(`${j(3)}px ${y}%`);
+  return `polygon(${p.join(',')})`;
+}
+const tilt = seed => ((seeded(seed+'r')() - .5) * 3).toFixed(2) + 'deg';
+
+function inline(s){
+  s = esc(s); const codes = [];
+  s = s.replace(/`([^`]+)`/g, (m,c) => (codes.push(c), `\u0000${codes.length-1}\u0000`));
+  s = s.replace(/==(?:(blue|orange|green):)?(.+?)==/g, (m,c,t) => `<span class="hl ${c||'orange'}">${t}</span>`);
+  s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m,t,u) => {
+    if (/^\s*(javascript|data):/i.test(u)) return t;
+    return `<a href="${u}"${/^https?:/i.test(u) ? ' target="_blank" rel="noopener"' : ''}>${t}</a>`;
+  });
+  return s.replace(/\u0000(\d+)\u0000/g, (m,i) => `<code>${codes[i]}</code>`);
+}
+const plain = s => String(s ?? '').replace(/==(?:\w+:)?(.+?)==/g,'$1').replace(/[*`]/g,'');
+
+function hlCode(code, lang){
+  const hash = /^(py|python|sh|bash|shell|ruby|rb|yaml|yml|r)$/i.test(lang||'');
+  const kw = 'import|from|def|return|if|elif|else|for|while|in|class|public|private|static|void|int|float|char|const|let|var|function|new|true|false|null|None|True|False|print|printf|async|await|try|catch|except|include|package|struct|export|default|lambda|with|as|not|and|or';
+  const re = new RegExp(`(${hash ? '#.*$|' : ''}\\/\\/.*$|\\/\\*[\\s\\S]*?\\*\\/)|("(?:[^"\\\\\\n]|\\\\.)*"|'(?:[^'\\\\\\n]|\\\\.)*')|\\b(\\d+(?:\\.\\d+)?)\\b|\\b(${kw})\\b`, 'gm');
+  let out = '', last = 0, m;
+  if ((lang||'') === 'text') return esc(code);
+  while ((m = re.exec(code))){
+    out += esc(code.slice(last, m.index));
+    const cls = m[1] ? 'c' : m[2] ? 's' : m[3] ? 'n' : 'k';
+    out += `<span class="${cls}">${esc(m[0])}</span>`; last = re.lastIndex;
+  }
+  return out + esc(code.slice(last));
+}
+
+/* ---------------- sketchy icons (viewBox 64) ---------------- */
+const cube = (x,y) => `<path d="M${x} ${y}l12-6 12 6-12 6z" fill="#dcd2bf"/><path d="M${x} ${y}v14l12 6v-14zM${x+24} ${y}v14l-12 6v-14z" fill="#ece4d3"/>`;
+const ICONS = {
+  pen:`<path d="M14 50l4-12L42 14l8 8-24 24z" fill="#f6cba5"/><path d="M38 18l8 8M18 38l8 8M14 50l6-2M10 56h22"/>`,
+  book:`<path d="M6 18c9-3 17-3 26 3 9-6 17-6 26-3v30c-9-3-17-3-26 3-9-6-17-6-26-3z" fill="#ece4d3"/><path d="M32 21v30M12 26c5-1 10-1 14 2M12 33c5-1 10-1 14 2M38 28c4-3 9-3 14-2M38 35c4-3 9-3 14-2"/><text x="17" y="46" font-family="Source Serif 4,serif" font-size="9" fill="currentColor" stroke="none">C</text>`,
+  cubes: cube(8,36) + cube(32,36) + cube(20,16),
+  chip:`<rect x="18" y="18" width="28" height="28" rx="3" fill="#ece4d3"/><rect x="25" y="25" width="14" height="14" rx="1"/><path d="M24 18v-6M32 18v-6M40 18v-6M24 46v6M32 46v6M40 46v6M18 24h-6M18 32h-6M18 40h-6M46 24h6M46 32h6M46 40h6"/>`,
+  window:`<rect x="16" y="8" width="40" height="30" rx="3" fill="#ece4d3" stroke-dasharray="3 3"/><rect x="8" y="18" width="36" height="28" rx="3" fill="#f3eee4"/><path d="M8 24h36M14 32h16M14 38h22"/><circle cx="12" cy="21" r=".8"/><circle cx="26" cy="12" r="0"/><rect x="36" y="34" width="20" height="20" rx="2" fill="#ece4d3"/><path d="M40 40h12M40 45h9M40 50h11" stroke="#4f6f9c"/>`,
+  question:`<path d="M23 24c0-7 5-11 10-11s10 4 10 10c0 8-10 8-10 16v3" stroke-width="4.5"/><circle cx="33" cy="50" r="3.4" fill="currentColor"/><path d="M33 2v5M12 12l4 4M54 12l-4 4M6 32h5M58 32h-5M12 54l4-3M54 54l-4-3"/>`,
+  bulb:`<path d="M32 8c-9 0-15 7-15 15 0 6 3 9 6 12 2 2 3 4 3 7h12c0-3 1-5 3-7 3-3 6-6 6-12 0-8-6-15-15-15z" fill="#f6cba5"/><path d="M26 48h12M27 53h10M29 58h6M28 28l4 6 4-6M32 34v8M10 22h3M51 22h3M14 8l3 3M50 8l-3 3"/>`,
+  compass:`<circle cx="32" cy="32" r="21" fill="#ece4d3"/><path d="M32 7v5M32 52v5M7 32h5M52 32h5"/><path d="M39 25l-5 11-9 3 5-11z" fill="#bfd2ea"/><circle cx="32" cy="32" r="1.5"/>`,
+  cup:`<path d="M14 26h30v12c0 8-6 14-15 14s-15-6-15-14z" fill="#ece4d3"/><path d="M44 30h4c4 0 6 3 6 6s-2 6-6 6h-5M22 12c-2 3 2 5 0 8M30 10c-2 3 2 5 0 8M38 12c-2 3 2 5 0 8M10 57h40"/>`
+};
+const icon = (name, cls='icon') => `<svg class="${cls}" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g filter="url(#rough)">${ICONS[name] || ICONS.bulb}</g></svg>`;
+const HOP = `<svg class="hop" viewBox="0 0 70 34" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M4 30C18 6 44 2 62 10"/><path d="M54 4l8 6-9 4"/></svg>`;
+
+/* ---------------- content blocks ---------------- */
+function scrap(b, seed){
+  if (!b) return '';
+  if (b.type === 'quote') return `<div class="scrap-wrap" style="--rot:${tilt(seed)}"><div class="scrap quote" style="clip-path:${torn(seed)}">“${inline(b.text)}”</div></div>`;
+  const code = Array.isArray(b.code) ? b.code.join('\n') : (b.code || '');
+  return `<div class="scrap-wrap" style="--rot:${tilt(seed)}"><pre class="scrap" style="clip-path:${torn(seed)}">${hlCode(code, b.lang)}</pre></div>`;
+}
+function block(b, i, seed){
+  if (typeof b === 'string') return `<p>${inline(b)}</p>`;
+  if (!b || typeof b !== 'object') return '';
+  const s = seed + '-' + i;
+  switch (b.type){
+    case 'h': case 'heading': { const l = b.level === 3 ? 3 : 2; return `<h${l}>${inline(b.text)}</h${l}>`; }
+    case 'p': case 'paragraph': return `<p>${inline(b.text)}</p>`;
+    case 'code': {
+      const code = Array.isArray(b.code) ? b.code.join('\n') : (b.code || '');
+      return `<figure><div class="scrap-wrap" style="--rot:${(parseFloat(tilt(s))/3).toFixed(2)}deg"><pre class="scrap" style="clip-path:${torn(s)}">${hlCode(code, b.lang)}</pre></div>${b.caption ? `<figcaption>${inline(b.caption)}</figcaption>` : ''}</figure>`;
+    }
+    case 'quote': return `<blockquote>${inline(b.text)}${b.cite ? `<cite>— ${inline(b.cite)}</cite>` : ''}</blockquote>`;
+    case 'list': { const t = b.ordered ? 'ol' : 'ul'; return `<${t}>${(b.items||[]).map(x => `<li>${inline(x)}</li>`).join('')}</${t}>`; }
+    case 'image': return `<figure><img src="${esc(b.src)}" alt="${esc(b.alt || b.caption || '')}" loading="lazy">${b.caption ? `<figcaption>${inline(b.caption)}</figcaption>` : ''}</figure>`;
+    case 'note': return `<div class="sticky" style="--c:var(--${col(b.color)})"><div style="clip-path:${torn(s)}">${inline(b.text)}</div></div>`;
+    case 'steps': return `<div class="mini-steps">${(b.items||[]).map((x,k,a) => `<div style="padding-bottom:${k*14}px"><i>${k+1}.</i><b>${inline(x.title)}</b>${inline(x.text||'')}</div>`).join('')}</div>`;
+    case 'divider': case 'hr': return '<hr>';
+    case 'html': return b.html || '';
+    default: return '';
+  }
+}
+const words = p => (p.content||[]).map(b => typeof b === 'string' ? b : [b.text, ...(b.items||[]).map(x => typeof x === 'string' ? x : (x.title+' '+(x.text||'')))].join(' ')).join(' ').split(/\s+/).filter(Boolean).length;
+const mins = p => Math.max(1, Math.round(words(p) / 220));
+
+/* ---------------- data ---------------- */
+let DATA, POSTS = [];
+async function loadData(){
+  let text = null, source = 'embedded copy';
+  if (location.protocol !== 'file:'){
+    try { const r = await fetch(DATA_URL, {cache:'no-store'}); if (r.ok){ text = await r.text(); source = DATA_URL; } } catch(e){}
+  }
+  if (text === null) text = document.getElementById('blog-data').textContent;
+  try { return JSON.parse(text); }
+  catch(e){ throw new Error(`Could not read ${source}: ${e.message}\n\nTip: paste your JSON into a validator such as jsonlint.com to find the typo.`); }
+}
+function prepare(d){
+  d.site = d.site || {}; d.home = d.home || {}; d.pages = d.pages || [];
+  POSTS = (d.posts || []).filter(p => p && !p.draft).map(p => ({...p, slug: p.slug || slugify(p.title||'untitled'), color: col(p.color), tags: p.tags || []}))
+    .sort((a,b) => String(a.date).localeCompare(String(b.date)));
+  POSTS.forEach((p,i) => p.n = i + 1);
+  return d;
+}
+const fmtDate = d => { const t = new Date(d + 'T12:00:00'); return isNaN(t) ? esc(d) : t.toLocaleDateString(DATA.site.locale || 'en-US', {year:'numeric', month:'short', day:'numeric'}); };
+
+/* ---------------- views ---------------- */
+function chrome(active){
+  const s = DATA.site;
+  document.getElementById('topbar').innerHTML =
+    `<a class="brand" href="#/"><span class="wash">${esc(s.title || 'The Thought')}</span></a>
+     <nav class="nav">${(s.nav||[]).map(n => `<a href="${esc(n.href)}" class="${n.href === active ? 'on' : ''}">${esc(n.label)}</a>`).join('')}</nav>`;
+  document.getElementById('footer').innerHTML =
+    `<div>© ${new Date().getFullYear()} ${esc(s.author?.name || '')} · ${inline(s.footer || '')}</div>
+     <nav>${(s.social||[]).map(l => `<a href="${esc(l.href)}"${/^https?:/.test(l.href) ? ' target="_blank" rel="noopener"' : ''}>${esc(l.label)}</a>`).join('')}</nav>`;
+}
+
+function stepCard(p){
+  return `<a class="step" href="#/post/${encodeURIComponent(p.slug)}" style="--c:var(--${p.color});--w:var(--wash-${p.color})">${HOP}
+    <h3><span>${p.n}. ${esc(p.title)}</span></h3>
+    ${p.subtitle ? `<div class="lvl">${esc(p.subtitle)}</div>` : ''}
+    ${scrap(p.snippet, p.slug)}
+    ${icon(p.icon)}
+    <p class="excerpt">${inline(p.excerpt || '')}</p>
+    <div class="fold"></div>
+    <div class="label"><b>${esc(p.label?.title || p.category || 'Thought')}</b><span>${esc(p.label?.text || mins(p) + ' min read')}</span></div>
+  </a>`;
+}
+
+function homeView(){
+  const s = DATA.site, h = DATA.home;
+  const latest = POSTS.slice(-(h.stairsCount || 5));
+  const cards = latest.map(stepCard);
+  if (h.next) cards.push(`<div class="step next" style="--c:var(--orange);--w:var(--wash-orange)">${HOP}
+      <h3>${POSTS.length + 1}. ${esc(h.next.title)}</h3>
+      <div class="lvl">${esc(h.next.subtitle || '')}</div>
+      <div class="scrap-wrap" style="--rot:-1.2deg"><div class="ghost" style="clip-path:${torn('next')}">${icon(h.next.icon || 'question')}</div></div>
+      <p class="excerpt">${inline(h.next.text || '')}</p>
+      <div class="fold"></div>
+      <div class="label"><b>${esc(h.next.label?.title || 'Coming soon')}</b><span>${esc(h.next.label?.text || '')}</span></div>
+    </div>`);
+  const n = cards.length;
+  const stairs = cards.map((c,i) => c.replace('style="', `style="--off:${(n-1-i)*44}px;`)).join('');
+  const bars = (h.bars || []).map(b => `<div class="bar"><b>${esc(b.label || '')}</b><div class="track">
+      ${b.from ? `<span>${esc(b.from)}</span>` : ''}${b.text ? `<span style="flex:none">${esc(b.text)}</span>` : ''}
+      <span class="line"></span>${b.to ? `<span>${esc(b.to)}</span>` : ''}
+      ${b.signal ? `<span class="signal"><i style="height:6px"></i><i style="height:10px"></i><i style="height:15px"></i><i style="height:21px"></i></span>` : ''}
+    </div></div>`).join('');
+  const notes = (s.notes || []).map(t => `<div><span class="hl orange">${esc(t)}</span></div>`).join('');
+
+  return `<section class="hero">
+      <div>
+        <h1><span class="wash">${esc(s.title)}</span></h1>
+        ${s.tagline ? `<h2>${esc(s.tagline)}</h2>` : ''}
+        <p class="lede">${inline(s.description || '')}</p>
+      </div>
+      <div class="notes">
+        <div class="scribble">${notes}</div>
+        <svg class="big-arrow" viewBox="0 0 600 170" preserveAspectRatio="none" fill="none" stroke="#2a251f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path class="draw" d="M0 165 C140 150 230 120 330 95 S500 40 590 12" vector-effect="non-scaling-stroke"/>
+          <path class="fade" d="M568 6 L590 12 L576 30" vector-effect="non-scaling-stroke"/>
+        </svg>
+      </div>
+    </section>
+    ${POSTS.length ? `
+    <h2 class="kicker">${esc(h.stairsTitle || 'Latest thoughts')}
+      <svg viewBox="0 0 70 20" fill="none" stroke="#6c84a8" stroke-width="2" stroke-linecap="round"><path d="M2 14c20-10 40-10 64-4M58 4l8 6-9 5"/></svg></h2>
+    <div class="stairs" style="--cols:${n}">${stairs}</div>` : `<p class="empty">No thoughts yet. Add your first post to blog.json!</p>`}
+    <div class="bars">${bars}</div>
+    <a class="more" href="#/archive"><span class="hl orange">Browse all ${POSTS.length} thoughts →</span></a>`;
+}
+
+let filter = {tag:null, q:''};
+function archiveView(tag){
+  filter.tag = tag ? tag.toLowerCase() : null;
+  const all = [...new Set(POSTS.flatMap(p => [p.category, ...p.tags]).filter(Boolean).map(x => String(x).toLowerCase()))].sort();
+  return `<section class="page-head">
+      <h1><span class="wash" style="--c:var(--green);--w:var(--wash-green)">All thoughts</span></h1>
+      <p>${POSTS.length} notes, newest first. Filter by topic or search.</p>
+    </section>
+    <div class="tools">
+      <input class="search" id="q" type="search" placeholder="Search thoughts…" value="${esc(filter.q)}" aria-label="Search">
+      <div class="chips"><a class="chip ${!filter.tag ? 'on' : ''}" href="#/archive">all</a>${all.map(t => `<a class="chip ${filter.tag === t ? 'on' : ''}" href="#/tag/${encodeURIComponent(t)}">${esc(t)}</a>`).join('')}</div>
+    </div>
+    <div id="list">${listHtml()}</div>`;
+}
+function listHtml(){
+  const q = filter.q.toLowerCase().trim();
+  const items = POSTS.slice().reverse().filter(p =>
+    (!filter.tag || [p.category, ...p.tags].some(x => String(x||'').toLowerCase() === filter.tag)) &&
+    (!q || [p.title, p.subtitle, p.excerpt, p.category, ...p.tags, ...(p.content||[]).map(b => typeof b === 'string' ? b : b.text||'')].join(' ').toLowerCase().includes(q)));
+  if (!items.length) return `<p class="empty">Nothing here yet… maybe that's your next thought?</p>`;
+  let year = '', out = '';
+  for (const p of items){
+    const y = String(p.date).slice(0,4);
+    if (y !== year){ year = y; out += `<div class="year">${esc(y)}</div>`; }
+    out += `<a class="row" href="#/post/${encodeURIComponent(p.slug)}" style="--c:var(--${p.color});--w:var(--wash-${p.color})">
+      <time>${fmtDate(p.date)}</time>${icon(p.icon)}
+      <div><h2><span>${p.n}. ${esc(p.title)}</span></h2><p>${inline(p.excerpt || '')}</p>
+      <div class="tags"><span>${esc(p.category || '')}</span>${p.tags.map(t => `<span>#${esc(t)}</span>`).join('')}<span>· ${mins(p)} min</span></div></div></a>`;
+  }
+  return out;
+}
+
+function postView(slug){
+  const i = POSTS.findIndex(p => p.slug === slug); if (i < 0) return notFound();
+  const p = POSTS[i], prev = POSTS[i-1], next = POSTS[i+1], a = DATA.site.author || {};
+  document.title = `${plain(p.title)} · ${DATA.site.title}`;
+  return `<article class="article" style="--c:var(--${p.color});--w:var(--wash-${p.color})">
+    <a class="back" href="#/">← back to all thoughts</a>
+    <div class="meta-top">${icon(p.icon)}<div><div class="num">No. ${p.n}</div>${esc(p.category || '')}</div></div>
+    <h1><span class="wash" style="--c:var(--${p.color});--w:var(--wash-${p.color})">${esc(p.title)}</span></h1>
+    ${p.subtitle ? `<div class="sub">${esc(p.subtitle)}</div>` : ''}
+    <div class="meta"><span>${fmtDate(p.date)}</span><span>${mins(p)} min read</span>${p.tags.map(t => `<a href="#/tag/${encodeURIComponent(t)}">#${esc(t)}</a>`).join('')}</div>
+    <div class="prose">${(p.content || []).map((b,k) => block(b, k, p.slug)).join('')}</div>
+    ${a.name ? `<div class="author"><div class="av">${esc(a.name.trim()[0] || '?')}</div><div><b>${esc(a.name)}</b><p>${inline(a.bio || '')}</p></div></div>` : ''}
+    <nav class="pn">
+      ${prev ? `<a href="#/post/${encodeURIComponent(prev.slug)}"><small>← previous thought</small><b>${esc(prev.title)}</b></a>` : '<span></span>'}
+      ${next ? `<a class="r" href="#/post/${encodeURIComponent(next.slug)}"><small>next thought →</small><b>${esc(next.title)}</b></a>` : ''}
+    </nav>
+  </article>`;
+}
+
+function pageView(slug){
+  const pg = DATA.pages.find(x => x.slug === slug); if (!pg) return notFound();
+  document.title = `${plain(pg.title)} · ${DATA.site.title}`;
+  return `<article class="article">
+    <h1><span class="wash" style="--w:var(--wash-${col(pg.color || 'blue')})">${esc(pg.title)}</span></h1>
+    ${pg.subtitle ? `<div class="sub">${esc(pg.subtitle)}</div>` : ''}
+    <div class="meta" style="padding:0;border-bottom:0"></div>
+    <div class="prose">${(pg.content || []).map((b,k) => block(b, k, slug)).join('')}</div>
+  </article>`;
+}
+const notFound = () => `<section class="page-head"><h1><span class="wash" style="--c:var(--orange);--w:var(--wash-orange)">Lost thought</span></h1><p>This page wandered off. <a href="#/">Go home →</a></p></section>`;
+
+/* ---------------- router ---------------- */
+function render(){
+  const parts = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  const [route, arg] = parts;
+  document.title = DATA.site.title || 'The Thought';
+  let html, active = '#/';
+  if (!route) html = homeView();
+  else if (route === 'post') { html = postView(arg); active = ''; }
+  else if (route === 'archive') { html = archiveView(); active = '#/archive'; }
+  else if (route === 'tag') { html = archiveView(arg); active = '#/archive'; }
+  else if (route === 'page') { html = pageView(arg); active = '#/page/' + arg; }
+  else html = DATA.pages.some(p => p.slug === route) ? pageView(route) : notFound();
+  chrome(active);
+  const app = document.getElementById('app');
+  app.innerHTML = html;
+  const q = document.getElementById('q');
+  if (q) q.addEventListener('input', e => { filter.q = e.target.value; document.getElementById('list').innerHTML = listHtml(); });
+  window.scrollTo({top:0, behavior:'instant' in window ? 'instant' : 'auto'});
+  progress();
+}
+function progress(){
+  const bar = document.getElementById('progress'), art = document.querySelector('.article .prose');
+  if (!art || !location.hash.startsWith('#/post/')) { bar.style.width = 0; return; }
+  const max = document.documentElement.scrollHeight - innerHeight;
+  bar.style.width = (max > 0 ? Math.min(100, scrollY / max * 100) : 100) + '%';
+}
+
+async function start(){
+  try { DATA = prepare(await loadData()); }
+  catch(e){ document.getElementById('app').innerHTML = `<div class="err"><h2 style="margin-top:0">Hmm, the notebook is smudged.</h2><pre>${esc(e.message)}</pre></div>`; return; }
+  addEventListener('hashchange', render);
+  addEventListener('scroll', progress, {passive:true});
+  render();
+}
+// wait until the embedded JSON further down the page has been parsed
+if (document.readyState === 'loading') addEventListener('DOMContentLoaded', start); else start();
+</script>
+
+<!-- ============================================================
+     EMBEDDED CONTENT — a copy of blog.json, used when the page is
+     opened straight from disk. If you host blog.json next to this
+     file, that file wins and you can ignore this block.
+     ============================================================ -->
+<script type="application/json" id="blog-data">
+{
+  "_readme": [
+    "THE THOUGHT - everything on the site comes from this file.",
+    "To add a post: copy one object inside \"posts\", change slug/title/date/content, save, refresh.",
+    "Paragraph text supports: **bold**, *italic*, `code`, [link](https://...), ==highlight== and ==blue:colored highlight== (blue | orange | green).",
+    "Content blocks: a plain string is a paragraph. Objects: {type:'h'}, {type:'code'}, {type:'quote'}, {type:'list'}, {type:'image'}, {type:'note'}, {type:'steps'}, {type:'divider'}, {type:'html'}.",
+    "Icons: pen, book, cubes, chip, window, question, bulb, compass, cup.",
+    "Set \"draft\": true on a post to hide it. Lines starting with _ are ignored by the site."
+  ],
+  "site": {
+    "title": "The Thought",
+    "tagline": "helps us think better",
+    "description": "A paper notebook on the internet. Less noise, more ==orange:curious==, ==green:useful== and ==blue:lasting== ideas, written slowly, one thought at a time.",
+    "notes": [
+      "More thinking",
+      "Less noise"
+    ],
+    "locale": "en-US",
+    "author": {
+      "name": "Your Name",
+      "bio": "Writer of small notes and occasional big ideas. Collector of questions."
+    },
+    "nav": [
+      {
+        "label": "Home",
+        "href": "#/"
+      },
+      {
+        "label": "All thoughts",
+        "href": "#/archive"
+      },
+      {
+        "label": "About",
+        "href": "#/page/about"
+      }
+    ],
+    "social": [
+      {
+        "label": "GitHub",
+        "href": "https://github.com/"
+      },
+      {
+        "label": "Email",
+        "href": "mailto:hello@example.com"
+      },
+      {
+        "label": "RSS-ish JSON",
+        "href": "blog.json"
+      }
+    ],
+    "footer": "Written with a pencil, published with a JSON file."
+  },
+  "home": {
+    "stairsTitle": "The latest thoughts",
+    "stairsCount": 5,
+    "next": {
+      "title": "Your next thought",
+      "subtitle": "(Next step?)",
+      "icon": "question",
+      "text": "Something is brewing. Add a new post to blog.json and it climbs up here. The possibilities are open.",
+      "label": {
+        "title": "Beyond this page",
+        "text": "(Unwritten yet)"
+      }
+    },
+    "bars": [
+      {
+        "label": "What we focus on:",
+        "from": "Information (what happened)",
+        "to": "Insight (what it means)"
+      },
+      {
+        "label": "Outcome:",
+        "text": "Clarity and curiosity grow with every thought",
+        "signal": true
+      }
+    ]
+  },
+  "pages": [
+    {
+      "slug": "about",
+      "title": "About",
+      "subtitle": "(Who writes this)",
+      "content": [
+        "**The Thought** is a small, slow blog. It is a place to write down ideas before they evaporate, and to come back to them once they have had time to grow.",
+        {
+          "type": "h",
+          "text": "Why ==blue:paper==?"
+        },
+        "Because paper forgives. You can cross things out, scribble in the margins and draw arrows between ideas that had nothing to do with each other yesterday.",
+        {
+          "type": "note",
+          "color": "green",
+          "text": "This whole site is one HTML file and one JSON file. No build step, no database, no login."
+        },
+        "Say hello: [hello@example.com](mailto:hello@example.com)"
+      ]
+    }
+  ],
+  "posts": [
+    {
+      "slug": "why-i-keep-a-thought-journal",
+      "title": "Why I Keep a Thought Journal",
+      "subtitle": "(Where it starts)",
+      "date": "2026-09-14",
+      "category": "Habits",
+      "tags": [
+        "writing",
+        "habits"
+      ],
+      "icon": "pen",
+      "color": "blue",
+      "excerpt": "Writing every small idea down. Most are noise; a few become everything.",
+      "snippet": {
+        "type": "code",
+        "lang": "text",
+        "code": [
+          "09:12  idea: ...",
+          "09:40  better idea",
+          "11:05  wait, both?"
+        ]
+      },
+      "label": {
+        "title": "Very small notes",
+        "text": "Very big returns"
+      },
+      "content": [
+        "For years I trusted my memory with ideas. Memory, it turns out, is a terrible filing cabinet: it keeps the embarrassing moments and loses the good thoughts.",
+        "So I started writing ==every small thought== down. Not polished, not organised. Just a timestamp and a sentence.",
+        {
+          "type": "h",
+          "text": "What changed"
+        },
+        {
+          "type": "list",
+          "items": [
+            "I stopped re-having the same idea every three weeks.",
+            "Old notes started *talking to each other*.",
+            "Writing became thinking, not just recording."
+          ]
+        },
+        {
+          "type": "quote",
+          "text": "You don't have ideas. You notice them.",
+          "cite": "a margin note"
+        },
+        "The journal is not the product. It is the ==green:soil==. Every post on this blog started as a two-line note."
+      ]
+    },
+    {
+      "slug": "questions-before-answers",
+      "title": "Questions Before Answers",
+      "subtitle": "(The habit of why)",
+      "date": "2026-10-03",
+      "category": "Thinking",
+      "tags": [
+        "thinking",
+        "questions"
+      ],
+      "icon": "question",
+      "color": "orange",
+      "excerpt": "Less rushing to solutions. More time spent on the problem itself.",
+      "snippet": {
+        "type": "quote",
+        "text": "What problem am I actually solving?"
+      },
+      "label": {
+        "title": "Better questions",
+        "text": "Fewer wasted answers"
+      },
+      "content": [
+        "Most bad decisions I have made were good answers to the wrong question.",
+        "A good question is a kind of ==orange:abstraction==: it hides the noise and shows you the shape of the problem.",
+        {
+          "type": "h",
+          "text": "Three questions I ask first"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "**Who** is this actually for?",
+            "**What** would *done* look like?",
+            "**Why** now, and not later?"
+          ]
+        },
+        {
+          "type": "note",
+          "color": "orange",
+          "text": "If you can't write the question in one sentence, you are not ready for the answer."
+        },
+        "Answers are cheap now. ==blue:Good questions== are the scarce resource."
+      ]
+    },
+    {
+      "slug": "small-tools-big-ideas",
+      "title": "Small Tools, Big Ideas",
+      "subtitle": "(Building blocks)",
+      "date": "2026-10-21",
+      "category": "Building",
+      "tags": [
+        "building",
+        "tools"
+      ],
+      "icon": "cubes",
+      "color": "green",
+      "excerpt": "Tiny, reusable pieces. Focus on combining them into something larger.",
+      "snippet": {
+        "type": "code",
+        "lang": "python",
+        "code": [
+          "def think(idea):",
+          "    return idea.simplify()",
+          "",
+          "think(\"everything\")"
+        ]
+      },
+      "label": {
+        "title": "Small pieces",
+        "text": "Larger structures"
+      },
+      "content": [
+        "Big things are rarely built big. They are assembled from ==green:small, boring, reliable== pieces.",
+        "A function that does one thing. A note that holds one idea. A habit that takes two minutes.",
+        {
+          "type": "code",
+          "lang": "python",
+          "code": [
+            "# one idea per function",
+            "def collect(notes):",
+            "    return [n for n in notes if n.is_useful()]",
+            "",
+            "def connect(ideas):",
+            "    return Graph(ideas).links()"
+          ],
+          "caption": "Small pieces, loosely joined."
+        },
+        "The trick is not to make the pieces clever. The trick is to make them ==blue:easy to combine==."
+      ]
+    },
+    {
+      "slug": "abstraction-is-a-ladder",
+      "title": "Abstraction Is a Ladder",
+      "subtitle": "(Climbing up)",
+      "date": "2026-11-09",
+      "category": "Building",
+      "tags": [
+        "programming",
+        "abstraction"
+      ],
+      "icon": "window",
+      "color": "blue",
+      "excerpt": "As abstraction increases, we worry less about the how and more about the what.",
+      "snippet": {
+        "type": "code",
+        "lang": "python",
+        "code": [
+          "import requests",
+          "",
+          "r = requests.get(",
+          "  \"https://api.github.com\")",
+          "print(r.json())"
+        ]
+      },
+      "label": {
+        "title": "Higher levels",
+        "text": "Less how, more what"
+      },
+      "content": [
+        "Every generation of tools lets us forget something. That is the point. Forgetting the low-level details frees our attention for ==orange:creative==, ==green:functional== and ==blue:complex== work.",
+        {
+          "type": "steps",
+          "items": [
+            {
+              "title": "Assembly",
+              "text": "Write every small instruction."
+            },
+            {
+              "title": "C",
+              "text": "Fewer hardware details."
+            },
+            {
+              "title": "Java",
+              "text": "Platform independence."
+            },
+            {
+              "title": "Python",
+              "text": "Very little code for big tasks."
+            },
+            {
+              "title": "Frameworks",
+              "text": "Pre-built components."
+            },
+            {
+              "title": "AI-assisted",
+              "text": "Next step?"
+            }
+          ]
+        },
+        {
+          "type": "code",
+          "lang": "c",
+          "code": [
+            "#include <stdio.h>",
+            "",
+            "int main() {",
+            "    printf(\"Hello\");",
+            "    return 0;",
+            "}"
+          ]
+        },
+        "Each rung is a ladder, not a lift: you still need to know roughly what is below you. But you no longer have to *stand* there.",
+        {
+          "type": "quote",
+          "text": "More creativity. Less implementation."
+        }
+      ]
+    },
+    {
+      "slug": "reading-slowly",
+      "title": "Reading Slowly in a Fast World",
+      "subtitle": "(Attention)",
+      "date": "2026-11-27",
+      "category": "Reading",
+      "tags": [
+        "reading",
+        "attention"
+      ],
+      "icon": "book",
+      "color": "orange",
+      "excerpt": "Fewer pages, more margins. Reading as a conversation, not a race.",
+      "snippet": {
+        "type": "quote",
+        "text": "Read less. Underline more."
+      },
+      "label": {
+        "title": "Slower input",
+        "text": "Deeper output"
+      },
+      "content": [
+        "I used to measure reading in books per year. Now I measure it in ==orange:notes per book==.",
+        "Slow reading feels inefficient. It is the opposite: one idea you truly understand is worth fifty you skimmed.",
+        {
+          "type": "h",
+          "text": "My slow-reading kit"
+        },
+        {
+          "type": "list",
+          "items": [
+            "A pencil (not a highlighter)",
+            "A small notebook",
+            "One question to bring to the book"
+          ]
+        },
+        {
+          "type": "divider"
+        },
+        "Try it with one chapter this week. Then write ==green:one sentence== about it here."
+      ]
+    },
+    {
+      "slug": "how-to-edit-this-blog",
+      "title": "How to Edit This Blog",
+      "subtitle": "(One JSON file)",
+      "date": "2026-12-08",
+      "category": "Meta",
+      "tags": [
+        "meta",
+        "guide"
+      ],
+      "icon": "bulb",
+      "color": "green",
+      "excerpt": "Every word on this site lives in blog.json. Here is how to change it.",
+      "snippet": {
+        "type": "code",
+        "lang": "json",
+        "code": [
+          "{",
+          "  \"title\": \"New thought\",",
+          "  \"date\": \"2026-12-08\"",
+          "}"
+        ]
+      },
+      "label": {
+        "title": "One JSON file",
+        "text": "Whole blog updated"
+      },
+      "content": [
+        "This blog has ==blue:no database== and ==orange:no build step==. Open `blog.json`, edit, save, refresh.",
+        {
+          "type": "h",
+          "text": "Add a post"
+        },
+        "Copy any object inside `posts` and change it. The newest dates climb to the top of the staircase on the home page.",
+        {
+          "type": "code",
+          "lang": "json",
+          "code": [
+            "{",
+            "  \"slug\": \"my-new-thought\",",
+            "  \"title\": \"My New Thought\",",
+            "  \"subtitle\": \"(Fresh idea)\",",
+            "  \"date\": \"2026-12-24\",",
+            "  \"category\": \"Thinking\",",
+            "  \"tags\": [\"ideas\"],",
+            "  \"icon\": \"bulb\",",
+            "  \"color\": \"orange\",",
+            "  \"excerpt\": \"One line for the cards.\",",
+            "  \"content\": [",
+            "    \"A paragraph with ==a highlight==.\",",
+            "    { \"type\": \"h\", \"text\": \"A heading\" }",
+            "  ]",
+            "}"
+          ]
+        },
+        {
+          "type": "h",
+          "text": "Content blocks"
+        },
+        {
+          "type": "list",
+          "items": [
+            "`\"plain string\"` for a paragraph",
+            "`{\"type\":\"h\",\"text\":\"...\"}` for a heading",
+            "`{\"type\":\"code\",\"lang\":\"python\",\"code\":[\"lines\"]}` for code",
+            "`{\"type\":\"quote\",\"text\":\"...\",\"cite\":\"...\"}` for a quote",
+            "`{\"type\":\"list\",\"items\":[...],\"ordered\":true}` for lists",
+            "`{\"type\":\"image\",\"src\":\"...\",\"caption\":\"...\"}` for images",
+            "`{\"type\":\"note\",\"color\":\"green\",\"text\":\"...\"}` for a sticky note",
+            "`{\"type\":\"steps\",\"items\":[{\"title\":\"\",\"text\":\"\"}]}` for a progression",
+            "`{\"type\":\"divider\"}` for a dashed line"
+          ]
+        },
+        {
+          "type": "note",
+          "color": "blue",
+          "text": "Opening index.html straight from your disk? Browsers block reading blog.json that way, so the page uses the copy embedded at the bottom of index.html. Put both files on any static host (GitHub Pages, Netlify) and blog.json is used."
+        }
+      ]
+    }
+  ]
+}
+</script>
+</body>
+</html>

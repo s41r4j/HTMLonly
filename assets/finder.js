@@ -139,12 +139,19 @@ const ACCENTS = [['blue', '#0a84ff'], ['purple', '#a550a7'], ['pink', '#f74f9e']
 
 /* ------------------------------------------------------------ local store */
 const KEY = 'htmlonly:v1';
+const record = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
 const store = (() => {
   let s = null;
   try { s = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) {}
-  if (!s || typeof s !== 'object') s = {};
-  s.edits = s.edits || {}; s.edits.f = s.edits.f || {}; s.edits.p = s.edits.p || {};
-  s.recents = s.recents || {}; s.prefs = s.prefs || {}; s.wins = s.wins || {}; s.files = s.files || {};
+  s = record(s);
+  s.edits = record(s.edits);
+  for (const kind of ['f', 'p']) {
+    const edits = s.edits[kind] = record(s.edits[kind]);
+    for (const [id, edit] of Object.entries(edits)) {
+      if (record(edit) !== edit) delete edits[id];
+    }
+  }
+  s.recents = record(s.recents); s.prefs = record(s.prefs); s.wins = record(s.wins); s.files = record(s.files);
   return s;
 })();
 let saveTimer;
@@ -156,6 +163,11 @@ const prefs = store.prefs = Object.assign({
   theme: 'auto', accent: 'blue', winAccent: '', ubuAccent: 'orange', wallpaper: 'bloom', skin: '', iconSize: 64, view: 'icons', arrange: 'none',
   sort: { key: 'manual', dir: 1 }, foldersFirst: true, sidebar: true, pathbar: true, statusbar: true, preview: true, pvW: 400, openIn: 'tab', views: {}, sbClosed: {},
 }, store.prefs);
+prefs.views = record(prefs.views);
+prefs.sbClosed = record(prefs.sbClosed);
+if (!prefs.sort || typeof prefs.sort.key !== 'string' || ![1, -1].includes(prefs.sort.dir)) {
+  prefs.sort = { key: 'manual', dir: 1 };
+}
 if (!store.solo) { store.solo = 1; prefs.sidebar = false; }
 // v2 sorting: one sort order shared by every view, manual (manifest) order by default
 if (store.sortv !== 2) {
@@ -182,7 +194,7 @@ const L = k => (LBL[skin()] || LBL.mac)[k] || LBL.mac[k];
 // accents: macOS has its own list (data-accent); Windows and Ubuntu (Yaru) get theirs here
 const WIN_ACCENTS = [['', 'Default blue', '#005fb8', '#60cdff'], ['teal', 'Teal', '#038387', '#48d1cc'], ['purple', 'Purple', '#744da9', '#b4a0ff'], ['red', 'Red', '#c42b1c', '#ff99a4'], ['orange', 'Orange', '#ca5010', '#fcb070'], ['green', 'Green', '#0f7b0f', '#6ccb5f'], ['slate', 'Slate', '#515c6b', '#a5b1c2']];
 const UBU_ACCENTS = [['orange', 'Orange', '#e95420'], ['bark', 'Bark', '#787859'], ['sage', 'Sage', '#657b69'], ['olive', 'Olive', '#4b8501'], ['viridian', 'Viridian', '#03875b'], ['prussiangreen', 'Prussian green', '#308280'], ['blue', 'Blue', '#0073e5'], ['purple', 'Purple', '#7764d8'], ['magenta', 'Magenta', '#b34cb3'], ['red', 'Red', '#da3450']];
-let POS = store.pos || clone(M.layout || {});
+let POS = store.pos ? record(store.pos) : clone(M.layout || {});
 
 /* --------------------------------------------------------------- database */
 const db = { folders: new Map(), pages: new Map() };
@@ -1269,6 +1281,8 @@ function updateStage() {
 
 /* ---- live preview pane (icons and list views) */
 let ppKey, ppTimer = 0;
+// Large HTML files often embed full games or video and can stall the explorer.
+const AUTO_PREVIEW_MAX_BYTES = 5 * 1024 * 1024;
 const paneViews = () => skin() === 'mac' ? ['icons', 'list'] : skin() === 'win' ? ['icons', 'list', 'compact', 'wlist', 'tiles', 'content'] : ['icons', 'list'];
 const paneOn = () => !!prefs.preview && !isM() && paneViews().includes(getView());
 function togglePreview() { prefs.preview = !prefs.preview; persist(); ppKey = undefined; render(); }
@@ -1292,21 +1306,20 @@ function renderPane(force) {
     return;
   }
   if (it && it.kind === 'page') {
+    const onDemand = it.size > AUTO_PREVIEW_MAX_BYTES;
     const thumb = it.thumb && !it._badThumb ? `<img class="pp-ph" src="${esc(it.thumb)}" alt="">` : '';
     const rows = [['Size', fmtSize(it.size)], ['Modified', fmtDate(it.modified)], ['Where', pathName(it.folder)], ['File', it.file]];
     pp.innerHTML = `${rz}
-      <div class="pp-stage">${thumb}<div class="pp-load"><span><i class="spin"></i>Loading ${esc(fmtSize(it.size))}…</span></div><iframe title="${esc(nameOf(it))}" allow="fullscreen; autoplay; clipboard-write; gamepad; accelerometer; gyroscope" allowfullscreen></iframe></div>
+      <div class="pp-stage">${thumb}</div>
       <div class="pp-meta">
         <div class="pp-hd">${pageIcon(it, 34, { noThumb: true })}<div><h3>${esc(nameOf(it))}</h3><div class="sub">${esc(kindOf(it))} · ${esc(fmtSize(it.size))}</div></div></div>
-        <div class="pp-btns"><button class="btn pri" data-pp="open">${ic('external')} Open</button><button class="btn ico" data-pp="full" title="Full screen preview">${ic('expand')}</button><button class="btn ico" data-pp="reload" title="Reload">${ic('reload')}</button><button class="btn ico" data-pp="link" title="Copy link">${ic('link')}</button></div>
-        <p class="pp-tip">Use the page right here. Double-click its icon to open it.</p>
+        <div class="pp-btns"><button class="btn pri" data-pp="open">${ic('external')} Open</button>${onDemand ? `<button class="btn" data-pp="load">${ic('eye')} Load preview</button>` : ''}<button class="btn ico" data-pp="full" title="Full screen preview">${ic('expand')}</button><button class="btn ico" data-pp="reload" title="Reload">${ic('reload')}</button><button class="btn ico" data-pp="link" title="Copy link">${ic('link')}</button></div>
+        <p class="pp-tip">${onDemand ? 'This large page loads its live preview on request.' : 'Use the page right here. Double-click its icon to open it.'}</p>
         ${it.description ? `<p class="desc">${esc(it.description)}</p>` : ''}
         ${(it.tags || []).length ? `<div class="tagl">${it.tags.filter(t => TAGC[t]).map(t => `<span><i style="background:${TAGC[t]}"></i>${esc(tagName(t))}</span>`).join('')}</div>` : ''}
         <dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd title="${esc(b)}">${esc(b)}</dd>`).join('')}</dl>
       </div>`;
-    const f = $('iframe', pp), ld = $('.pp-load', pp), ph = $('.pp-ph', pp);
-    f.addEventListener('load', () => { if (!f.getAttribute('src')) return; ld.classList.add('done'); if (ph) ph.classList.add('done'); });
-    ppTimer = setTimeout(() => { if (ppKey === key) f.src = hrefOf(it); }, 200);
+    if (!onDemand) ppTimer = setTimeout(() => { if (ppKey === key) loadPanePreview(it); }, 200);
     return;
   }
   let h;
@@ -1322,12 +1335,28 @@ function renderPane(force) {
   }
   pp.innerHTML = rz + h;
 }
+function loadPanePreview(it) {
+  const stage = $('.pp-stage', F.pp);
+  if (!stage || $('iframe', stage)) return;
+  const ph = $('.pp-ph', stage);
+  const loader = elFrom(`<div class="pp-load"><span><i class="spin"></i>Loading ${esc(fmtSize(it.size))}…</span></div>`);
+  const frame = elFrom(`<iframe title="${esc(nameOf(it))}" allow="fullscreen; autoplay; clipboard-write; gamepad; accelerometer; gyroscope" allowfullscreen></iframe>`);
+  frame.addEventListener('load', () => {
+    loader.classList.add('done');
+    if (ph) ph.classList.add('done');
+  });
+  frame.src = hrefOf(it);
+  stage.append(loader, frame);
+  const button = $('[data-pp="load"]', F.pp);
+  if (button) button.disabled = true;
+}
 function bindPane() {
   F.pp.addEventListener('click', e => {
     const b = e.target.closest('[data-pp]'); if (!b) return;
     const k = [...sel][0], it = sel.size === 1 ? byKey(k) : null;
     const a = b.dataset.pp;
     if (a === 'open' && it) openItem(it, { mode: 'tab' });
+    else if (a === 'load' && it) loadPanePreview(it);
     else if (a === 'full' && it) showQL(k);
     else if (a === 'reload') { const f = $('iframe', F.pp); if (f && f.src) { $('.pp-load', F.pp).classList.remove('done'); f.src = f.src; } }
     else if (a === 'link' && it) copyText(absUrl(hrefOf(it)), 'Link copied to the clipboard');
@@ -1525,7 +1554,9 @@ function bindFinder() {
       openMenu(bgMenu(), { x: e.clientX, y: e.clientY, title: locTitle(cur) });
     }
   });
-  new ResizeObserver(() => { if (isFree() && !renaming && !drag) renderContent(); }).observe(c);
+  const resizeContent = () => { if (isFree() && !renaming && !drag) renderContent(); };
+  if (typeof ResizeObserver === 'function') new ResizeObserver(resizeContent).observe(c);
+  else window.addEventListener('resize', resizeContent);
 
   F.search.addEventListener('input', () => {
     const q = F.search.value;
@@ -3098,15 +3129,19 @@ const prettyName = stem => { const t = stem.replace(/\.[^.]+$/, '').replace(/([a
 async function liveSync(force) {
   const R = repoInfo(); if (!R) return;
   const ck = `htmlonly:tree:${R.o}/${R.r}`;
+  const manifestPaths = JSON.stringify(M.pages.map(p => p.file));
   let tree = null;
-  try { const c = JSON.parse(sessionStorage.getItem(ck) || 'null'); if (c && !force && Date.now() - c.t < 3e5) tree = c.tree; } catch (e) {}
+  try {
+    const c = JSON.parse(sessionStorage.getItem(ck) || 'null');
+    if (c && !force && c.manifestPaths === manifestPaths && Date.now() - c.t < 3e5) tree = c.tree;
+  } catch (e) {}
   if (!tree) {
     try {
       const res = await fetch(`https://api.github.com/repos/${R.o}/${R.r}/git/trees/HEAD?recursive=1`, { headers: { Accept: 'application/vnd.github+json' } });
       if (!res.ok) return;
       const j = await res.json();
       tree = (j.tree || []).filter(x => /^files\//.test(x.path)).map(x => [x.path, x.type, x.size || 0]);
-      try { sessionStorage.setItem(ck, JSON.stringify({ t: Date.now(), tree })); } catch (e) {}
+      try { sessionStorage.setItem(ck, JSON.stringify({ t: Date.now(), tree, manifestPaths })); } catch (e) {}
     } catch (e) { return; }
   }
   reconcile(tree);

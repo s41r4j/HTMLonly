@@ -2,8 +2,8 @@
  * HTMLonly manifest: every page on the site and how it is organised.
  *
  * Generated from the files/ folder by scripts/sync.py (the GitHub Action runs
- * it on every push). Folders in files/ become folders here; .html files become
- * pages. You can still edit titles, descriptions and tags in this file: the
+ * it on every push). Folders in files/ become folders here; every file
+ * becomes an entry (.html files are pages, anything else is listed by name). You can still edit titles, descriptions and tags in this file: the
  * script keeps them.
  */
 window.HTMLONLY_MANIFEST = {
@@ -41,9 +41,45 @@ window.HTMLONLY_MANIFEST = {
     {
       "id": "Utility",
       "name": "Utility"
+    },
+    {
+      "id": "Art",
+      "name": "Art"
+    },
+    {
+      "id": "Blogs Templates",
+      "name": "Blogs Templates"
+    },
+    {
+      "id": "HTML supremacy",
+      "name": "HTML supremacy"
+    },
+    {
+      "id": "Gate",
+      "name": "Gate"
     }
   ],
   "pages": [
+    {
+      "file": "files/Art/UIM.html",
+      "title": "UIM | UI Intelligence Models",
+      "description": "UIM, UI Intelligence Models: Aesthetic, Canvas and Arto. Specialist AI design critics for interfaces.",
+      "tags": [],
+      "thumb": "thumbs/art-uim.jpg",
+      "folder": "Art",
+      "size": 1283290,
+      "modified": "2026-12-13T18:17:56Z"
+    },
+    {
+      "file": "files/Blogs Templates/TheThroughts.html",
+      "title": "The Thought",
+      "description": "A slow blog about ideas worth keeping.",
+      "tags": [],
+      "thumb": "thumbs/blogs-templates-thethroughts.jpg",
+      "folder": "Blogs Templates",
+      "size": 54693,
+      "modified": "2026-12-13T18:17:56Z"
+    },
     {
       "file": "files/Cinematic/hornet-fight.html",
       "title": "Hornet vs Vanguard",
@@ -72,7 +108,7 @@ window.HTMLONLY_MANIFEST = {
       "modified": "2026-12-02T16:49:27Z"
     },
     {
-      "file": "files/Classic/CyberSys-OS-Refined.html",
+      "file": "files/Classic/CyberSys-OS.html",
       "title": "CyberSys OS",
       "description": "Sys Computer: a whole operating system, in one HTML file.",
       "tags": [
@@ -114,7 +150,7 @@ window.HTMLONLY_MANIFEST = {
       "modified": "2026-11-27T13:41:08Z"
     },
     {
-      "file": "files/Games/VOID.html",
+      "file": "files/Games/VOID_legacy.html",
       "title": "VOID — The Last Light",
       "description": "VOID, the stable build.",
       "tags": [
@@ -139,11 +175,29 @@ window.HTMLONLY_MANIFEST = {
       "color": "#475569",
       "thumb": "thumbs/void-nightly.jpg",
       "folder": "Games",
-      "size": 15606346,
-      "modified": "2026-12-04T16:59:43Z"
+      "size": 40061919,
+      "modified": "2026-12-13T18:17:56Z"
     },
     {
-      "file": "files/Indexes/AI_Model_Calendar_Nov_2026.html",
+      "file": "files/Gate/GATE-Study.html",
+      "title": "GATE Study",
+      "tags": [],
+      "thumb": "thumbs/gate-gate-study.jpg",
+      "folder": "Gate",
+      "size": 604915,
+      "modified": "2026-12-14T15:26:24Z"
+    },
+    {
+      "file": "files/HTML supremacy/The Voyager Logbook.html",
+      "title": "The Voyager Logbook",
+      "tags": [],
+      "thumb": "thumbs/html-supremacy-the-voyager-logbook.jpg",
+      "folder": "HTML supremacy",
+      "size": 470962,
+      "modified": "2026-12-14T15:18:47Z"
+    },
+    {
+      "file": "files/Indexes/AI_Model_Calendar.html",
       "title": "AI Model Calendar",
       "description": "An interactive calendar of major US and China AI model releases, November 2022 to November 2026.",
       "tags": [
@@ -157,7 +211,7 @@ window.HTMLONLY_MANIFEST = {
       "modified": "2026-11-24T20:56:00Z"
     },
     {
-      "file": "files/Indexes/repowave_clean_index.html",
+      "file": "files/Indexes/Viral_Repos.html",
       "title": "Repo Index",
       "description": "An archive of GitHub repositories that went viral, 2022–2026.",
       "tags": [
