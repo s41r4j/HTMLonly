@@ -61,6 +61,14 @@ window.HTMLONLY_MANIFEST = {
   ],
   "pages": [
     {
+      "file": "files/Art/Home.html",
+      "title": "Sai Darbar · Saiwada 3D",
+      "tags": [],
+      "folder": "Art",
+      "size": 8015617,
+      "modified": "2026-12-17T16:14:42Z"
+    },
+    {
       "file": "files/Art/UIM.html",
       "title": "UIM | UI Intelligence Models",
       "description": "UIM, UI Intelligence Models: Aesthetic, Canvas and Arto. Specialist AI design critics for interfaces.",
@@ -188,13 +196,21 @@ window.HTMLONLY_MANIFEST = {
       "modified": "2026-12-14T15:26:24Z"
     },
     {
-      "file": "files/HTML supremacy/The Voyager Logbook.html",
+      "file": "files/HTML supremacy/HTML for All.html",
+      "title": "HTML for All",
+      "description": "HTML for All: one HTML file holding a film drawn by code, a whole PC, a code studio in ten languages, an on-device AI and a painter. Everything you make is saved in your browser.",
+      "tags": [],
+      "folder": "HTML supremacy",
+      "size": 15149398,
+      "modified": "2026-12-17T16:14:42Z"
+    },
+    {
+      "file": "files/HTML supremacy/The_Voyager_Logbook.html",
       "title": "The Voyager Logbook",
       "tags": [],
-      "thumb": "thumbs/html-supremacy-the-voyager-logbook.jpg",
       "folder": "HTML supremacy",
-      "size": 470962,
-      "modified": "2026-12-14T15:18:47Z"
+      "size": 5331319,
+      "modified": "2026-12-17T16:14:42Z"
     },
     {
       "file": "files/Indexes/AI_Model_Calendar.html",
@@ -223,6 +239,14 @@ window.HTMLONLY_MANIFEST = {
       "folder": "Indexes",
       "size": 75628,
       "modified": "2026-11-15T17:04:15Z"
+    },
+    {
+      "file": "files/Utility/Image-Memory-Reader.html",
+      "title": "Image Memory Reader",
+      "tags": [],
+      "folder": "Utility",
+      "size": 20750,
+      "modified": "2026-12-17T16:14:42Z"
     },
     {
       "file": "files/Utility/image-to-pdf.html",
