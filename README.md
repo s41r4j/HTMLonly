@@ -35,8 +35,9 @@ scripts/sync.py       rebuilds manifest.js from files/ and makes thumbnails
 ## Adding pages
 
 1. Put files in `files/<Folder>/`. Folders can be nested. Start a folder name with a number to set the order (`1 Games`); the number is hidden on the site.
-2. Push. The GitHub Action (`.github/workflows/sync.yml`) runs `scripts/sync.py --thumbs` and commits the new `manifest.js` and thumbnails.
-   To do it by hand: `python3 scripts/sync.py` (add `--thumbs` for screenshots, `--dry-run` to preview).
+2. Push to `main`. GitHub Actions rebuilds `manifest.js`, generates missing screenshots, and deploys them with the HTML files in the same GitHub Pages release. Adding, renaming, or removing a page only requires committing the changes under `files/`.
+
+For a local build, run `python3 scripts/sync.py --thumbs` with Chrome installed. Use `--dry-run` to see what would change.
 
 Titles, descriptions, tags and thumbnails you set are kept when a page is renamed or moved to another folder. With `site.repo` set in `manifest.js` (or when served from `*.github.io`), the site also reads the repository's folders directly, so a rename shows up even before the Action has finished.
 
@@ -56,11 +57,8 @@ Everything changed in the UI (names, tags, arrangement, new folders and files) i
 
 ## Publishing on GitHub Pages
 
-1. Push this folder to a GitHub repository.
-2. **Settings → Pages → Build and deployment**: Deploy from a branch, `main`, `/ (root)`.
-3. **Settings → Actions → General → Workflow permissions**: Read and write, so the sync Action can commit.
-
-`.nojekyll` is included so GitHub serves every file as-is.
+1. In the GitHub repository, open **Settings → Pages → Build and deployment** and set **Source** to **GitHub Actions** once.
+2. Push to `main` to trigger **Build and deploy HTMLonly**. You can follow the run in the repository’s **Actions** tab.
 
 ## Keyboard
 

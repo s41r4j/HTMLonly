@@ -11,9 +11,8 @@ The files/ folder is the source of truth:
       notes.html        -> pages directly in files/ sit at the top level
       photo.png         -> any other file (image, PDF, video…) is listed too
 
-Rename, add or delete folders and pages on GitHub (or locally), push, and the
-GitHub Action runs this script and commits the new manifest.js. Nothing in the
-code needs to change.
+Rename, add or delete folders and pages on GitHub (or locally) and push. The
+GitHub Pages workflow runs this script and publishes the rebuilt site.
 
     python3 scripts/sync.py              rebuild manifest.js from files/
     python3 scripts/sync.py --thumbs     also screenshot pages that have no thumbnail (needs Chrome)
@@ -49,8 +48,8 @@ PAGE_EXT = (".html", ".htm")
 HEADER = """/*
  * HTMLonly manifest: every page on the site and how it is organised.
  *
- * Generated from the files/ folder by scripts/sync.py (the GitHub Action runs
- * it on every push). Folders in files/ become folders here; every file
+ * Generated from the files/ folder by scripts/sync.py before deployment.
+ * Folders in files/ become folders here; every file
  * becomes an entry (.html files are pages, anything else is listed by name). You can still edit titles, descriptions and tags in this file: the
  * script keeps them.
  */
@@ -165,21 +164,22 @@ def shoot(chrome: str, page: Path, out: Path) -> bool:
         png = Path(tmp) / "shot.png"
         gpu = ["--use-angle=metal"] if sys.platform == "darwin" else ["--use-gl=angle", "--use-angle=swiftshader"]
         cmd = [chrome, "--headless=new", *gpu, "--enable-unsafe-swiftshader", "--hide-scrollbars", "--mute-audio",
-               "--no-first-run", "--no-sandbox", f"--user-data-dir={tmp}/profile", "--window-size=1280,800",
+               "--no-first-run", f"--user-data-dir={tmp}/profile", "--window-size=1280,800",
                "--virtual-time-budget=10000", f"--screenshot={png}", page.resolve().as_uri()]
         try:
-            subprocess.run(cmd, capture_output=True, timeout=90)
+            result = subprocess.run(cmd, capture_output=True, timeout=90)
         except subprocess.TimeoutExpired:
             return False
-        if not png.exists() or png.stat().st_size < 30_000:  # a near-empty PNG means a blank page
+        if result.returncode != 0 or not png.is_file() or png.stat().st_size == 0:
             return False
         out.parent.mkdir(parents=True, exist_ok=True)
         if shutil.which("sips"):
             r = subprocess.run(["sips", "-s", "format", "jpeg", "-s", "formatOptions", "78", "--resampleWidth", "560", str(png), "--out", str(out)], capture_output=True)
             if r.returncode == 0 and out.exists():
                 return True
-        if shutil.which("convert"):  # ImageMagick, present on GitHub's Ubuntu runners
-            r = subprocess.run(["convert", str(png), "-resize", "560x", "-quality", "78", str(out)], capture_output=True)
+        imagemagick = shutil.which("magick") or shutil.which("convert")
+        if imagemagick:
+            r = subprocess.run([imagemagick, str(png), "-resize", "560x", "-quality", "78", str(out)], capture_output=True)
             if r.returncode == 0 and out.exists():
                 return True
         try:
@@ -289,8 +289,13 @@ def main() -> None:
                 if (pg.get("thumb") and not a.force) or Path(pg["file"]).suffix.lower() not in PAGE_EXT:
                     continue
                 rel = Path(pg["file"]).relative_to("files") if pg["file"].startswith("files/") else Path(pg["file"])
-                slug = re.sub(r"[^a-z0-9]+", "-", rel.with_suffix("").as_posix().lower()).strip("-")
+                slug = re.sub(r"[^a-z0-9]+", "-", rel.with_suffix("").as_posix().lower()).strip("-") or "page"
+                reserved = {p["thumb"] for p in pages if p is not pg and p.get("thumb")}
                 out = THUMBS / f"{slug}.jpg"
+                suffix = 2
+                while out.relative_to(ROOT).as_posix() in reserved:
+                    out = THUMBS / f"{slug}-{suffix}.jpg"
+                    suffix += 1
                 if a.dry_run:
                     log.append(f"* would shoot {pg['file']}")
                     continue

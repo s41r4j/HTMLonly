@@ -1,8 +1,8 @@
 /*
  * HTMLonly manifest: every page on the site and how it is organised.
  *
- * Generated from the files/ folder by scripts/sync.py (the GitHub Action runs
- * it on every push). Folders in files/ become folders here; every file
+ * Generated from the files/ folder by scripts/sync.py before deployment.
+ * Folders in files/ become folders here; every file
  * becomes an entry (.html files are pages, anything else is listed by name). You can still edit titles, descriptions and tags in this file: the
  * script keeps them.
  */
@@ -66,7 +66,8 @@ window.HTMLONLY_MANIFEST = {
       "tags": [],
       "folder": "Art",
       "size": 8015617,
-      "modified": "2026-12-17T16:14:42Z"
+      "modified": "2026-12-17T16:14:42Z",
+      "thumb": "thumbs/art-home.jpg"
     },
     {
       "file": "files/Art/UIM.html",
@@ -202,7 +203,8 @@ window.HTMLONLY_MANIFEST = {
       "tags": [],
       "folder": "HTML supremacy",
       "size": 15149398,
-      "modified": "2026-12-17T16:14:42Z"
+      "modified": "2026-12-17T16:14:42Z",
+      "thumb": "thumbs/html-supremacy-html-for-all.jpg"
     },
     {
       "file": "files/HTML supremacy/The_Voyager_Logbook.html",
@@ -210,7 +212,8 @@ window.HTMLONLY_MANIFEST = {
       "tags": [],
       "folder": "HTML supremacy",
       "size": 5331319,
-      "modified": "2026-12-17T16:14:42Z"
+      "modified": "2026-12-17T16:14:42Z",
+      "thumb": "thumbs/html-supremacy-the-voyager-logbook.jpg"
     },
     {
       "file": "files/Indexes/AI_Model_Calendar.html",
@@ -246,7 +249,8 @@ window.HTMLONLY_MANIFEST = {
       "tags": [],
       "folder": "Utility",
       "size": 20750,
-      "modified": "2026-12-17T16:14:42Z"
+      "modified": "2026-12-17T16:14:42Z",
+      "thumb": "thumbs/utility-image-memory-reader.jpg"
     },
     {
       "file": "files/Utility/image-to-pdf.html",
