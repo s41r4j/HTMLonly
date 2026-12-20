@@ -1,0 +1,596 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Ring Rush</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#090922;color:white;font:600 16px system-ui,sans-serif;user-select:none;overflow:hidden}
+main{position:relative;height:100dvh;min-height:330px;display:flex;flex-direction:column;align-items:center}
+canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+header,footer,#board,#hud{position:relative}
+header{width:100%;display:flex;align-items:center;padding:clamp(14px,3.6vh,40px) 4vw 0;gap:10px}
+.logo{margin-right:auto;font:1000 italic clamp(19px,2.3vw,32px) Arial,sans-serif;letter-spacing:-1.5px;display:flex;align-items:center;transform:skew(-4deg);text-shadow:0 3px #5933a3}
+.logo span{color:#ffad46}.logo svg{width:1.65em;height:1.5em;margin-right:7px}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;border:1px solid #d1cdff38;border-radius:18px;background:linear-gradient(#37345ee0,#1a1939ed);box-shadow:inset 0 1px #ffffff14,0 4px 0 #090820;display:inline-flex;align-items:center;justify-content:center;gap:10px;transition:filter .15s,transform .15s}
+button:active{transform:translateY(2px)}button:hover{filter:brightness(1.22)}button:disabled{opacity:.46;cursor:default}button:focus-visible{outline:2px solid #ffe28a}
+button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+header button,.close{border-radius:50%;width:44px;height:44px}
+#hud{text-align:center;margin-top:clamp(4px,3.6vh,54px)}
+h1,h2{font-size:clamp(36px,6.6vh,72px);letter-spacing:-.055em;line-height:1;margin:0;font-weight:900;text-shadow:0 4px 0 #6441aa,0 0 28px #9e69ff60}
+h1:before,h1:after{content:'✦';font-size:.35em;vertical-align:middle;display:inline-block;margin:0 1em;color:#ffd278;text-shadow:0 0 14px orange;transform:translateY(-.2em)}
+.stats{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:16px;color:#c5bfed;font-size:15px;font-weight:500}
+.stats b{color:#fff;margin-left:5px;font-variant-numeric:tabular-nums}.stats i{height:16px;border-left:1px solid #ffffff42}
+#board{flex:1;width:min(100%,1160px);touch-action:none}
+footer{text-align:center;padding-bottom:max(5vh,env(safe-area-inset-bottom))}
+#msg{font-size:clamp(13px,1.7vh,17px);color:#eeeaff;margin:0 0 3vh;min-height:1.5em;font-weight:500}
+nav{display:flex;gap:clamp(8px,1.2vw,18px);justify-content:center}
+nav button{height:clamp(46px,7vh,62px);width:clamp(98px,26vw,148px);font-size:15px}
+.gold{color:#371d16;background:linear-gradient(#ffdf79,#ffad3d);box-shadow:inset 0 2px #fff8b0,0 4px #bc5a1e,0 6px 25px #ff972325;border-color:#ffc450;font-weight:800}
+dialog{background:linear-gradient(145deg,#2d245b,#11102f);color:white;border:1px solid #8873d3;border-radius:28px;padding:38px 26px;width:min(390px,92vw);text-align:center;box-shadow:0 22px 90px #08051a}
+dialog::backdrop{background:#040419b0;backdrop-filter:blur(6px)}h2{font-size:34px;margin:13px 0 24px}dialog p{font-size:15px;color:#dad5f7;font-weight:500;line-height:1.6}dialog button{padding:14px 24px;margin:6px}.tag{color:#ffcf62;letter-spacing:3px;font-size:12px}
+@media(max-width:550px){header button{width:38px;height:38px}nav button{gap:5px;font-size:14px;width:29vw}#hud{margin-top:5vh}footer{padding-bottom:6vh}}
+@media(max-height:580px){header{position:absolute;padding-top:10px;z-index:1}.logo{font-size:16px}#hud{margin-top:10px}h1{font-size:25px}.stats{margin-top:6px;font-size:12px;gap:6px}footer{padding-bottom:10px}#msg{margin-bottom:4px}nav button{height:35px;font-size:13px}}
+#saves{width:auto;border-radius:24px;padding:0 15px;font-size:14px;gap:6px}
+#saves svg{width:17px}
+#saves.warn{color:#ffba70}
+dialog{max-height:90dvh;overscroll-behavior:contain;padding:25px 18px}
+dialog button{font-size:14px;padding:12px 15px;margin:5px}
+dialog input,dialog textarea{display:block;margin:7px 0 14px;width:100%;font:16px system-ui;background:#0e0c2a;color:white;border:1px solid #8783ba;padding:12px;border-radius:12px;user-select:text;-webkit-user-select:text}
+dialog textarea{height:105px;font:16px monospace;resize:vertical;word-break:break-all}
+dialog label{display:block;text-align:left;font-size:14px}
+dialog p{margin:10px 0;font-size:14px}
+dialog h2{margin-bottom:16px}
+#records{max-height:26dvh;overflow:auto;margin:12px 0}
+#records button{width:94%;display:flex;justify-content:space-between;gap:4px;margin:7px auto}
+#records small{color:#94ffdf}
+#status{color:#ffd783;overflow-wrap:anywhere}
+#board{-webkit-touch-callout:none;outline:none}
+#board:focus-visible{outline:2px solid #ffe28a40;outline-offset:-4px;border-radius:18px}
+@media(max-width:480px){#saves{font-size:12px;padding:0 10px}#saves svg{display:none}header{gap:6px}.logo{font-size:17px}header button{height:40px;width:40px}footer{padding-bottom:max(4vh,env(safe-area-inset-bottom))}#msg{padding:0 8px}}
+@media(max-height:580px) and (max-width:700px){.logo{visibility:hidden}#saves{position:absolute;left:3%;font-size:12px}header{gap:5px}header button{width:36px;height:36px}}
+@media(max-height:580px) and (max-width:510px){header{position:relative;padding-top:4px}#hud{margin-top:0}h1{font-size:21px}#saves{position:static}.logo{visibility:visible}}
+</style></head><body>
+<main><canvas id="sky"></canvas>
+<header><div class="logo"><svg viewBox="0 0 50 44"><g fill="none" stroke-width="7" transform="rotate(-25 25 22)"><ellipse cx="22" cy="29" rx="17" ry="7" stroke="#38efff"/><ellipse cx="28" cy="15" rx="17" ry="7" stroke="#ff5f9c"/></g></svg>RING<span>RUSH</span></div>
+<button id="saves" aria-label="Progress, export and import"><svg viewBox="0 0 24 24"><path d="M4 3h12l5 5v13H3V3zM8 3v6h8V3M8 21v-7h8v7"/></svg><span id="saveLabel">Progress</span></button><button id="sound"  aria-label="Toggle audio"></button><button id="help" aria-label="How to play"><svg viewBox="0 0 24 24"><path d="M7 8a5 5 0 1 1 8 4c-2 1-3 1-3 4M12 20h.1"/></svg></button></header>
+<div id="hud"><h1 id="title"></h1><div class="stats"><span>Moves <b id="moves"></b></span><i></i><span>Sorted <b id="count"></b></span></div></div>
+<div id="board" tabindex="0" role="application" aria-label="Ring puzzle. Use number keys to select stakes."><canvas id="game"></canvas></div>
+<footer><div id="msg" aria-live="polite"></div><nav>
+<button id="undo"><svg viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M4 10h10a7 7 0 0 1 7 7v2"/></svg>Undo</button>
+<button id="restart"><svg viewBox="0 0 24 24"><path d="M4 10a8.5 8.5 0 1 1 1 7M4 4v6h6"/></svg>Restart</button>
+<button class="gold" id="hint"><svg viewBox="0 0 24 24"><path d="M9 17c0-3-4-4-4-8a7 7 0 1 1 14 0c0 4-4 5-4 8zM10 21h4"/></svg>Hint</button>
+</nav></footer></main><dialog id="panel"></dialog>
+<script>
+const $=id=>document.getElementById(id),cv=$('game'),ctx=cv.getContext('2d'),pi=Math.PI,tau=pi*2,rand=n=>Math.floor(Math.random()*n),copy=b=>b.map(s=>s.slice()),key=b=>b.join('|'),lastOf=s=>s[s.length-1],clamp=(v,a,z)=>Math.max(a,Math.min(z,v));
+function shuffle(a){for(let i=a.length-1;i;i--){let j=rand(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
+function complete(s,h){return s.length===h&&s.every(c=>c===s[0])}
+function won(b,h){return b.every(s=>!s.length||complete(s,h))}
+function transfer(b,a,d,h){if(a===d||!b[a]?.length||!b[d]||b[d].length>=h)return false;b[d].push(b[a].pop());return true}
+function verify(b,h,path){let x=copy(b);return path.every(([a,d])=>transfer(x,a,d,h))&&won(x,h)}
+// Each cycle borrows the empty stake and rotates segments between full stacks.
+function generate(l){
+ let n=l===1?2:Math.min(7,3+Math.floor((l-2)/3)),h=Math.min(10,3+Math.floor(l/2)),best,score=-1;
+ for(let attempt=0;attempt<24;attempt++){
+ let ids=shuffle(Array.from({length:n},(_,i)=>i)),b=ids.map(c=>Array(h).fill(c)),path=[];b.push([]);
+ function push(a,d,k){while(k--){if(!transfer(b,a,d,h))throw Error('overflow');path.push([d,a])}}
+ for(let r=0;r<(attempt===0?1:Math.min(22,1+Math.floor((l+1)/3)));r++){
+ let order=shuffle(ids.slice()),k=l===1?1:1+rand(h-1);
+ push(order[0],n,k);
+ for(let i=1;i<n;i++)push(order[i],order[i-1],k);
+ push(n,lastOf(order),k)
+ }
+ let v=b.reduce((a,s)=>a+s.filter((c,i)=>i&&c!==s[i-1]).length,0);
+ if(l===1){let pos=rand(n+1);[b[n],b[pos]]=[b[pos],b[n]];path=path.map(pair=>pair.map(i=>i===pos?n:i===n?pos:i))}
+ if(v>0&&v>score&&verify(b,h,path.reverse())){best={b,h,path};score=v}
+ if((l===1||attempt>0)&&score>=n*Math.min(h-1,1+Math.floor(l/3)))break
+ }
+ return best
+}
+const hues=[346,185,41,267,139,19,218],marks=['●','◆','✦','▲','♥','✚','■'];
+// history keeps single-ring transfers (the saved format); steps groups them into player moves.
+let W,H,xs=[],y0,R,step,lip,cruise,level=1,initial,b,h,path,history=[],steps=[],held=null,ptr=null,flights=[],intro=null,guide=null,hidden=[],particles=[],theme,frame=0,lastT=0,route=new Map(),mute=false,ac,beat=0,sprites={};
+function soundIcon(){$('sound').innerHTML='<svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z '+(mute?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8M19 5q7 7 0 14')+'"/></svg>'}
+function note(p,d=.4,v=.08,t=0,type='sine'){
+ if(!ac||mute||document.hidden)return;
+ let o=ac.createOscillator(),g=ac.createGain(),a=ac.currentTime+t;o.type=type;o.frequency.value=440*2**((p-69)/12);o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.0001,a);g.gain.exponentialRampToValueAtTime(v,a+.016);g.gain.exponentialRampToValueAtTime(.0001,a+d);o.start(a);o.stop(a+d+.02)
+}
+function startAudio(){try{if(!ac)ac=new AudioContext();if(!mute&&ac.state==='suspended')ac.resume()}catch{}}
+document.addEventListener('pointerdown',startAudio);document.addEventListener('keydown',startAudio);
+setInterval(()=>{if(!ac||mute||document.hidden)return;let j=beat++%64,i=j%16,r=[50,46,53,48][j>>4],ch=[0,7,12,15,19,22];if(j>=16&&j<48)ch[3]=16;
+if(i===0||i===10)note(r-12,2,.049,0,'triangle');
+if(i%4===0)for(let k of [1,2,3])note(r+ch[k],1.35,.016,k*.035);
+let m=[2,-1,4,3,-1,1,2,-1,5,-1,4,-1,3,2,-1,1][i];if(m>=0)note(r+ch[m]+12,.82,.023)
+},214);
+$('sound').onclick=()=>{mute=!mute;soundIcon();if(ac)mute?ac.suspend():ac.resume();save()};
+function size(c,w,h){let d=Math.min(devicePixelRatio,2);c.width=w*d;c.height=h*d;let a=c.getContext('2d');a.setTransform(d,0,0,d,0,0);return a}
+function grad(g,colors){colors.forEach((c,i)=>g.addColorStop(i/(colors.length-1),c));return g}
+function oval(c,x,y,w,h,f){c.fillStyle=f;c.beginPath();c.ellipse(x,y,Math.max(0,w),Math.max(0,h),0,0,tau);c.fill()}
+function glow(c,x,y,r,color){oval(c,x,y,r,r,grad(c.createRadialGradient(x,y,0,x,y,r),[color,'transparent']))}
+function box(c,x,y,w,t,r,f){c.fillStyle=f;c.beginPath();c.roundRect(x,y,w,t,r);c.fill()}
+function backdrop(){
+ let w=innerWidth,t=innerHeight,c=size($('sky'),w,t),line=$('board').offsetTop+y0+R*.5;
+ c.fillStyle=grad(c.createLinearGradient(0,0,0,line),['#080820','#151342','#352079','#9451c3','#ff9b98']);c.fillRect(0,0,w,t);
+ glow(c,w*.1,line*.8,w*.52,'#3353ee88');glow(c,w*.7,line*.83,t*.55,'#ef58e14a');
+ let seed=421;function f(){seed=seed*16807%2147483647;return seed/2147483647}
+ for(let i=0;i<w*t/1950;i++){let x=f()*w,y=f()*line,r=f()**4*1.5+.35;c.globalAlpha=.3+.7*f();oval(c,x,y,r,r,'white');if(r>1.65){oval(c,x,y,r*.35,r*3,'white');oval(c,x,y,r*2.5,r*.3,'white');glow(c,x,y,12,'#a5dfffaa')}}
+ c.globalAlpha=1;
+ function planet(x,y,r,colors,ring){
+ c.save();c.translate(x,y);c.rotate(-.36);glow(c,0,0,r*1.9,'#b07fff60');
+ function arc(end){c.beginPath();c.ellipse(0,0,r*1.65,r*.29,0,end-pi,end);c.lineWidth=r*.1;c.strokeStyle='#ceb6ff98';c.stroke();c.beginPath();c.ellipse(0,0,r*1.85,r*.36,0,end-pi,end);c.lineWidth=1;c.stroke()}
+ if(ring)arc(0);
+ oval(c,0,0,r,r,grad(c.createRadialGradient(r*.32,r*.48,0,r*.32,r*.48,r*1.55),colors));
+ if(ring)arc(pi);c.restore()}
+ planet(w*.84,line*(w<580?.46:.32),Math.min(w*.06,t*.082),['#23164b','#45328f','#8459e1','#ffc2fe'],true);
+ planet(w*.123,line*.435,Math.min(w*.027,t*.037),['#4c267d','#b14d9a','#ff917b','#ffe9a3']);
+ for(let k=0;k<4;k++){c.beginPath();c.moveTo(0,line+1);for(let i=0;i<=80;i++){let x=i*w/80,y=line-(.4+Math.abs(i-40)/30)*(t*.034*(4-k))*(.32+f()*.3+.25*Math.sin(i*.55+k));c.lineTo(x,y)}c.lineTo(w,line+1);c.fillStyle=['#75419e','#4d3087','#2d2065','#181644'][k];c.fill()}
+ c.fillStyle=grad(c.createLinearGradient(0,line,0,t),['#39247d','#171342','#09091f','#08091c']);c.fillRect(0,line,w,t-line);
+ c.beginPath();for(let i=-20;i<=20;i++){c.moveTo(w/2+i*w/34,line);c.lineTo(w/2+i*w/5,t)}
+ for(let i=0;i<15;i++){let y=line+(t-line)*(i/14)**2;c.moveTo(0,y);c.lineTo(w,y)}
+ c.strokeStyle=grad(c.createLinearGradient(0,line,0,t),['#a076ff55','#7540e926','#7540e900']);c.stroke()
+}
+function layout(){
+ W=$('board').clientWidth;H=$('board').clientHeight;size(cv,W,H);
+ let gap=Math.min(W/(b.length+.12),H*.45,210);
+ R=Math.max(8,Math.min(gap*.4,H/(h*.535+2.55),88));
+ step=Math.max(4,Math.min(R*.59,(H-R*2.28)/(h+.25),H/(h+2.45)));
+ if(W<620||b.length>=6)step=Math.max(step,Math.min(R*.92,H/(h+3)));
+ xs=b.map((_,i)=>W/2+(i-(b.length-1)/2)*gap);
+ y0=H*.52+(step*h+R*.64)*.5;lip=y0-step*h-R*.25;cruise=lip-R*.55-step*.47;
+ buildSprites();
+ if(held&&!held.dragging){held.tx=held.x=xs[held.from];held.ty=held.y=liftY(held.n)}
+ backdrop();paint()
+}
+// Rings are pre-rendered once per layout, so every frame can redraw the whole board cheaply.
+function paintRing(c,x,y,color){
+ let u=color<0?235:theme[color],sat=color<0?22:94,light=l=>'hsl('+u+' '+sat+'% '+l+'%)';
+ c.save();c.translate(x,y);c.scale(R,step);
+ oval(c,0,.22,1,.36,'#08042069');
+ let shade=grad(c.createLinearGradient(-1,0,1,0),[light(32),light(57),light(75),light(55),light(46),light(37),light(55)]);
+ box(c,-1,-.36,2,.72,.34,shade);oval(c,0,.24,.96,.28,shade);
+ box(c,-.99,-.24,1.98,.68,.31,grad(c.createLinearGradient(0,-.25,0,.44),['#fff3','#ffffff00','#11001915','#15002a49']));
+ oval(c,0,-.29,.968,.295,light(72));oval(c,0,-.27,.949,.27,light(59));oval(c,0,-.28,.38,.136,light(29));oval(c,0,-.24,.34,.093,light(40));
+ oval(c,-.53,-.406,.205,.051,'#fff9');oval(c,-.8,-.19,.051,.075,'#fffc');
+ c.scale(step/R/100,.01);c.font='bold 39px Arial';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#16072e88';c.fillText(color<0?'?':marks[color],0,11.4);c.restore()
+}
+function buildSprites(){
+ let d=Math.min(devicePixelRatio,2),w=Math.ceil(2*R+8),t=Math.ceil(1.34*step+8);sprites={};
+ for(let c=-1;c<theme.length;c++){let s=document.createElement('canvas');s.width=w*d;s.height=t*d;let g=s.getContext('2d');g.scale(d,d);paintRing(g,w/2,t/2,c);sprites[c]={s,w,t}}
+}
+function ring(x,y,c,k=1,alpha=1){let p=sprites[c];if(!p)return;ctx.globalAlpha=alpha;ctx.drawImage(p.s,x-p.w*k/2,y-p.t*k/2,p.w*k,p.t*k);ctx.globalAlpha=1}
+const rise=(i,j)=>y0-(j+.5)*step;
+// Bottom-ring height for a lifted group, keeping the whole group on screen.
+function liftY(n){return Math.max(cruise,step*.62+(n-1)*step)}
+function gapW(){return xs.length>1?xs[1]-xs[0]:W}
+// The closest stake to the ring's centre wins: whichever side has more of the ring.
+function nearest(x,prev=-1){
+ let best=0;for(let j=1;j<xs.length;j++)if(Math.abs(x-xs[j])<Math.abs(x-xs[best]))best=j;
+ if(prev>=0&&prev<xs.length&&prev!==best&&Math.abs(x-xs[prev])-Math.abs(x-xs[best])<gapW()*.06)return prev;
+ return best
+}
+// Rings that may travel together: the visible same-color pile on top.
+function runLen(i){let s=b[i],n=s.length;if(!n)return 0;let r=1;while(r<n&&s[n-1-r]===s[n-1]&&n-1-r>=hidden[i])r++;return r}
+function grabCount(i,y){let s=b[i];if(!s.length)return 0;let j=clamp(Math.round((y0-y)/step-.5),0,s.length-1);return clamp(s.length-j,1,runLen(i))}
+function flyRing(o){let f={start:performance.now(),time:150,arc:false,...o};if(reduce)f.time=1;flights.push(f);paint();return f}
+function flightPos(f,now){
+ let t=clamp((now-f.start)/f.time,0,1),x1=xs[f.i],y1=rise(f.i,f.slot);
+ if(f.arc){let k=clamp((t-.12)/.55,0,1);return [f.x0+(x1-f.x0)*k*k*(3-2*k),f.cy+(f.y0-f.cy)*Math.max(0,1-t/.15)**2+(y1-f.cy)*Math.max(0,(t-.64)/.36)**2]}
+ let e=1-(1-t)**3;return [f.x0+(x1-f.x0)*e,f.y0+(y1-f.y0)*e]
+}
+function land(f,quiet){if(!quiet)note(58+2*Math.min(f.slot+1,14),.2,.075,0,'triangle');if(f.after)f.after()}
+// Finish in-flight rings at once (for one stake, or all) so input never waits on an animation.
+function settle(i){let keep=[],done=[];for(let f of flights)(i==null||f.i===i?done:keep).push(f);flights=keep;done.forEach(f=>land(f,true));if(done.length)paint()}
+function landed(j){if(complete(b[j],h)){burst(j);[65,69,72,77].forEach((p,k)=>note(p,.65,.08,.08*k))}if(won(b,h))victory()}
+
+let reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function stake(i,skip,it){
+ let x=xs[i],s=b[i],count=s.length-(held&&held.from===i?held.n:0),done=count===h&&complete(s,h)&&!skip.size,
+ hot=held?.from===i||guide&&(guide[0]===i||guide[1]===i),col=done?'#78ffbf':hot?'#ffe181':'#ad93ff';
+ ctx.save();ctx.translate(x,y0);ctx.scale(R,R);
+ glow(ctx,0,.26,1.5,done?'#42ffae62':hot?'#ffac4955':'#9261ff45');
+ oval(ctx,0,.39,1.25,.24,'#04032683');
+ box(ctx,-1.15,0,2.3,.33,.16,'#151332');oval(ctx,0,.23,1.135,.18,'#16132e');oval(ctx,0,.148,1.156,.19,col);oval(ctx,0,.10,1.16,.2,'#3b3567');
+ oval(ctx,0,0,1.16,.23,grad(ctx.createLinearGradient(-1,0,1,0),['#9989da','#f4eaff','#6458a4','#998ce7']));oval(ctx,0,0,1.07,.18,'#2a244d');
+ ctx.restore();
+ let top=count-1;while(top>=0&&skip.has(top))top--;
+ let base=top<0||intro?y0:rise(i,top)-.24*step,w=R*.145,pole=grad(ctx.createLinearGradient(x-w,0,x+w,0),['#7160ab','#fff9ff','#c7c6fd','#8178be','#514892']);
+ box(ctx,x-w,lip,2*w,Math.max(1,base-lip),w,pole);
+ oval(ctx,x,lip+w,w,w*.65,col);
+ if(done&&!intro){ctx.fillStyle=col;ctx.font='bold '+Math.max(14,R*.32)+'px system-ui';ctx.textAlign='center';ctx.fillText('✓',x,lip-R*.1)}
+ for(let j=0;j<count;j++){
+  if(skip.has(j))continue;
+  let y=rise(i,j);if(intro){let q=clamp(it*1.8-j/h*.55-i/b.length*.25,0,1);y-=H*(1-q)**3}
+  ring(x,y,j<hidden[i]?-1:s[j])
+ }
+ if(top>=0&&!intro){box(ctx,x-w,lip+w,2*w,Math.max(0,base-lip-w),0,pole);oval(ctx,x,base,w,w*.25,'#998ac6')}
+ if(guide&&(guide[0]===i||guide[1]===i)){let u=guide[0]===i?'1':'2';oval(ctx,x,y0+R*.7,12,12,'#ffdc77');ctx.fillStyle='#241839';ctx.font='bold 14px system-ui';ctx.textAlign='center';ctx.fillText(u,x,y0+R*.7+5)}
+}
+function preview(){
+ if(!held?.dragging)return;
+ let j=held.target,i=held.from;if(j<0||j===i)return;
+ let room=h-b[j].length,k=Math.min(held.n,room),ok=k>0,tx=xs[j];
+ ctx.save();ctx.strokeStyle=ok?'#81ffde':'#ff7a92';ctx.lineWidth=2.5;ctx.fillStyle=ok?'#60ffdc1c':'#ff476620';
+ ctx.beginPath();ctx.roundRect(tx-R*1.19,lip-6,R*2.38,y0-lip+R*.5+6,14);ctx.fill();ctx.stroke();
+ if(ok){
+  let c=lastOf(b[i]);for(let m=0;m<k;m++)ring(tx,rise(j,b[j].length+m),c,1,.5);
+  ctx.lineWidth=1.5;ctx.setLineDash([4,4]);ctx.beginPath();ctx.ellipse(tx,rise(j,b[j].length+k-1),R,step*.57,0,0,tau);ctx.stroke()
+ }
+ ctx.restore()
+}
+function draw(now){
+ frame=0;let dt=lastT?Math.min(48,now-lastT):16,live=false;lastT=now;
+ if(intro&&now-intro.start>=intro.time)intro=null;
+ let it=intro?clamp((now-intro.start)/intro.time,0,1):1;if(intro)live=true;
+ let arrived=[];flights=flights.filter(f=>now>=f.start+f.time?(arrived.push(f),false):true);arrived.forEach(f=>land(f));
+ if(flights.length)live=true;
+ if(held){
+  let k=reduce?1:1-Math.exp(-dt/(held.dragging?10:40));
+  held.x+=(held.tx-held.x)*k;held.y+=(held.ty-held.y)*k;
+  if(Math.abs(held.tx-held.x)+Math.abs(held.ty-held.y)>.4)live=true;else{held.x=held.tx;held.y=held.ty}
+ }
+ ctx.clearRect(0,0,W,H);
+ let skip=b.map(()=>new Set());for(let f of flights)skip[f.i]?.add(f.slot);
+ for(let i=0;i<b.length;i++)stake(i,skip[i],it);
+ preview();
+ for(let f of flights){let [x,y]=flightPos(f,now);ring(x,y,f.color)}
+ if(held){
+  let c=lastOf(b[held.from]),k=held.dragging?1.05:1;
+  oval(ctx,held.x,held.y+step*.48,R*.9,step*.24,'#08042050');
+  for(let g=0;g<held.n;g++)ring(held.x,held.y-g*step,c,k)
+ }
+ particles=particles.filter(p=>{let q=(now-p.start)/740;if(q>1)return false;ctx.globalAlpha=clamp(1-q,0,1);oval(ctx,p.x+p.dx*q,p.y+p.dy*q+175*q*q,3,3,p.c);return true});ctx.globalAlpha=1;
+ if(live||particles.length)paint();else lastT=0
+}
+function paint(){if(!frame)frame=requestAnimationFrame(draw)}
+function startIntro(time){intro={start:performance.now(),time:reduce?1:time};paint()}
+function burst(i){if(reduce)return;for(let j=0;j<38;j++)particles.push({x:xs[i],y:lip,dx:Math.random()*210-105,dy:-Math.random()*245,start:performance.now(),c:['#ffdf64','#fff','#53fff7','#ff6393'][j%4]});paint()}
+const slot='ringrush.save.v5',chars='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+let medals=[],paused=null,stored=false;
+function pack(moves){return moves.map(([i,j])=>chars[i*8+j]).join('')}
+function unpack(str){
+ if(typeof str!=='string'||str.length>2000000)throw Error();
+ return Array.from(str,c=>{let k=chars.indexOf(c);if(k<0)throw Error();return [k>>3,k%8]})
+}
+function current(){return {level,initial,h,theme,p:pack(path),m:pack(history),g:steps.slice(),hidden:hidden.slice()}}
+function snapshot(){
+ let active=current();
+ if(won(b,h)){
+  let old=medals[level-1];
+  if(!old||!old.board||old.best>steps.length)medals[level-1]={best:steps.length,board:{...active,m:'',g:[],hidden:null}};
+ }
+ return {v:5,active,medals,paused,mute}
+}
+function indicator(){
+ $('saveLabel').textContent=stored?'Progress':'Unsaved';
+ $('saves').classList.toggle('warn',!stored)
+}
+function save(){try{localStorage.setItem(slot,JSON.stringify(snapshot()));stored=true}catch{stored=false}indicator()}
+// Optional move grouping; anything malformed is dropped and moves count singly, so a save is never rejected for it.
+function groupsOk(g,moves,height){
+ if(!Array.isArray(g))return false;let at=0;
+ for(let k of g){
+  if(!Number.isInteger(k)||k<1||k>height||at+k>moves.length)return false;
+  for(let q=1;q<k;q++)if(moves[at+q][0]!==moves[at][0]||moves[at+q][1]!==moves[at][1])return false;
+  at+=k
+ }
+ return at===moves.length
+}
+function validateBoard(d){
+ const l=d.level,n=l===1?2:Math.min(7,3+Math.floor((l-2)/3)),height=Math.min(10,3+Math.floor(l/2));
+ if(!Number.isSafeInteger(l)||l<1||l>1000000||d.h!==height||!Array.isArray(d.initial)||d.initial.length!==n+1||!Array.isArray(d.theme)||d.theme.length!==n||new Set(d.theme).size!==n||!d.theme.every(c=>hues.slice(0,n).includes(c)))throw Error();
+ let counts=Array(n).fill(0);
+ for(let s of d.initial){
+  if(!Array.isArray(s)||(s.length&&s.length!==height))throw Error();
+  for(let c of s){if(!Number.isInteger(c)||c<0||c>=n)throw Error();counts[c]++}
+ }
+ if(counts.some(x=>x!==height)||d.p.length>2000||!verify(d.initial,height,unpack(d.p)))throw Error();
+ let x=copy(d.initial),moves=unpack(d.m);
+ for(let [i,j] of moves)if(!transfer(x,i,j,height))throw Error();
+ if(d.hidden!=null&&(!Array.isArray(d.hidden)||d.hidden.length!==n+1||d.hidden.some((k,i)=>!Number.isInteger(k)||k<0||k>Math.max(0,x[i].length-1))))throw Error();
+ if(d.g!=null&&!groupsOk(d.g,moves,height))delete d.g
+}
+function validate(data){
+ if(data.v!==5||typeof data.mute!=='boolean'||!Array.isArray(data.medals)||data.medals.length>1000000)throw Error();
+ validateBoard(data.active);
+ if(data.paused)validateBoard(data.paused);
+ const highest=(data.paused||data.active).level;
+ if(data.medals.length<highest-1||data.medals.length>highest||data.active.level>highest)throw Error();
+ data.medals.forEach((m,i)=>{
+  if(!m||!Number.isSafeInteger(m.best)||m.best<0)throw Error();
+  if(m.board){if(m.board.level!==i+1||m.board.m!=='')throw Error();validateBoard(m.board)}
+ });
+ return data
+}
+function loadBoard(d){
+ ({level,initial,h,theme}=d);path=unpack(d.p);reset(false);
+ let moves=unpack(d.m);
+ for(let [i,j] of moves){transfer(b,i,j,h);reveal(i);history.push([i,j])}
+ steps=Array.isArray(d.g)&&groupsOk(d.g,moves,h)?d.g.slice():moves.map(()=>1);
+ if(d.hidden)hidden=d.hidden.slice();
+ stats();save();
+ if(won(b,h))victory();else startIntro(560)
+}
+function restore(data){({medals,paused,mute}=data);soundIcon();if(ac){if(mute)ac.suspend();else ac.resume()}loadBoard(data.active)}
+function resume(){let d=paused;paused=null;loadBoard(d)}
+function hintText(){return 'Move '+(guide[2]>1?guide[2]+' rings':'the ring')+' from ① to ②'}
+function stats(msg){
+ $('title').textContent='Level '+String(level).padStart(2,'0');$('count').textContent=b.filter(s=>complete(s,h)).length+' / '+(b.length-1);$('moves').textContent=steps.length;$('undo').disabled=!steps.length;
+ $('msg').textContent=msg||(held?(held.n>1?'Carrying '+held.n+' rings · tap a stake to drop':'Tap a stake to drop · tap lower in the pile to lift more'):guide?hintText():level===1?'Drag a ring to another stake, or tap one stake then another.':level===2?'Tip: grab lower in a same-color pile to carry several rings.':hidden.some(Boolean)?'Uncover the mystery rings to reveal their colors.':'Stack each color on its own stake.');paint()
+}
+function reset(withIntro=true){
+ held=null;ptr=null;flights=[];guide=null;particles=[];history=[];steps=[];intro=null;b=copy(initial);
+ hidden=b.map((s,i)=>level>=4&&s.length&&i%2===level%2?Math.min(h-1,1+Math.floor((level-4)/3)):0);
+ route.clear();let x=copy(b);for(let pair of path){route.set(key(x),pair);transfer(x,...pair,h)}
+ layout();stats();if(withIntro)startIntro(700)
+}
+function fresh(l){level=l;let z=generate(l);initial=z.b;h=z.h;path=z.path;theme=shuffle(hues.slice(0,initial.length-1));reset();save()}
+function reveal(i){hidden[i]=Math.min(hidden[i],Math.max(0,b[i].length-1))}
+function busy(){return !!held?.dragging}
+function pick(i,n,pressed){
+ settle(i);
+ let len=b[i].length;n=clamp(n,1,runLen(i));
+ held={from:i,n,x:xs[i],y:rise(i,len-n),tx:xs[i],ty:pressed?rise(i,len-n)-step*.32:liftY(n),dragging:false,target:-1};
+ note(72+lastOf(b[i])*2,.28,.07);stats()
+}
+function lift(){if(held&&!held.dragging){held.tx=xs[held.from];held.ty=liftY(held.n);paint()}}
+function putBack(){
+ if(!held)return;
+ let {from:i,n}=held,len=b[i].length,c=lastOf(b[i]);
+ for(let g=0;g<n;g++)flyRing({i,slot:len-n+g,color:c,x0:held.x,y0:held.y-g*step,time:140});
+ held=null;stats()
+}
+// Commits the move at once; the flying rings are only a picture, so the next grab never waits.
+function dropTo(j,dragged){
+ if(!held)return;
+ let {from:i,n}=held;
+ if(j===i){putBack();return}
+ let room=h-b[j].length;
+ if(room<=0){note(42,.2,.05);if(dragged)putBack();stats('That stake is full. Choose another.');return}
+ let k=Math.min(n,room),len=b[i].length,base=b[j].length,color=lastOf(b[i]),hx=held.x,hy=held.y,now=performance.now(),last;
+ for(let m=0;m<k;m++){transfer(b,i,j,h);history.push([i,j])}
+ steps.push(k);reveal(i);held=null;guide=null;
+ for(let m=0;m<k;m++){let y=hy-(n-k+m)*step;last=flyRing({i:j,slot:base+m,color,x0:hx,y0:y,cy:y,arc:!dragged,start:now+(dragged?m*26:0),time:dragged?150:260})}
+ last.after=()=>landed(j);
+ for(let g=0;g<n-k;g++)flyRing({i,slot:len-n+g,color,x0:hx,y0:hy-g*step,time:170});
+ stats(k<n?'Moved '+k+' of '+n+' rings · stake '+(j+1)+' had room for '+k+'.':undefined);save()
+}
+function undo(){
+ if(busy()||!steps.length)return;
+ if(held)putBack();
+ settle();if($('panel').open||!steps.length)return;
+ let k=steps.pop(),[i,j]=lastOf(history),baseI=b[i].length,startJ=b[j].length-k,color=lastOf(b[j]),cy=liftY(k),now=performance.now();
+ for(let m=0;m<k;m++){history.pop();transfer(b,j,i,h)}
+ reveal(j);guide=null;
+ for(let m=0;m<k;m++)flyRing({i,slot:baseI+m,color,x0:xs[j],y0:rise(j,startJ+m),cy:cy-m*step,arc:true,start:now,time:280});
+ note(60,.18,.05);stats();save()
+}
+const surface=$('board');
+function point(e){const r=surface.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;return {x,y,i:nearest(x)}}
+function dropText(j){
+ let n=held.n,k=Math.min(n,h-b[j].length),r=n>1?n+' rings':'the ring';
+ if(j===held.from)return 'Release to put '+r+' back';
+ if(k<=0)return 'Stake '+(j+1)+' is full · Choose another';
+ return k<n?'Release to place '+k+' of '+n+' · stake '+(j+1)+' has room for '+k:'Release to place '+r+' on stake '+(j+1)
+}
+function track(p){
+ let d=held;
+ d.tx=clamp(p.x+d.offx,R*.8,W-R*.8);d.ty=clamp(p.y+d.offy,step*.55+(d.n-1)*step,H-step*.55);
+ let j=nearest(d.tx,d.target);
+ if(j!==d.target){d.target=j;$('msg').textContent=dropText(j)}
+ paint()
+}
+surface.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0||$('panel').open||ptr)return;
+ intro=null;
+ if(won(b,h))return;
+ const p=point(e);
+ try{surface.setPointerCapture(e.pointerId)}catch{}
+ ptr={id:e.pointerId,sx:p.x,sy:p.y,touch:e.pointerType!=='mouse',mode:'new'};
+ if(held){
+  if(p.i!==held.from){ptr.mode='done';dropTo(p.i,false);return}
+  let n=p.y>lip?grabCount(p.i,p.y):held.n;
+  if(n!==held.n){held.n=n;held.ty=liftY(n);ptr.mode='keep';note(72+lastOf(b[p.i])*2,.2,.05);stats()}
+  else ptr.mode='cancel';
+  return
+ }
+ if(!b[p.i].length){ptr.mode='done';stats('Pick a ring first.');note(42,.15,.04);return}
+ pick(p.i,guide&&guide[0]===p.i?guide[2]:grabCount(p.i,p.y),true)
+};
+surface.onpointermove=e=>{
+ const p=point(e);
+ if(!ptr||e.pointerId!==ptr.id){if(!ptr)surface.style.cursor=held||b[p.i].length?'grab':'default';return}
+ if(!held||ptr.mode==='done')return;
+ if(!held.dragging){
+  if(Math.hypot(p.x-ptr.sx,p.y-ptr.sy)<(ptr.touch?7:4))return;
+  held.dragging=true;held.target=-1;guide=null;
+  held.offx=ptr.touch?0:clamp(held.x-ptr.sx,-R*.6,R*.6);
+  held.offy=ptr.touch?-Math.max(44,step*.85):clamp(held.y-ptr.sy,-step*1.2,step*.6);
+  surface.style.cursor='grabbing'
+ }
+ track(p)
+};
+function release(e,cancel){
+ if(!ptr||(e&&e.pointerId!==ptr.id))return;
+ const q=ptr;ptr=null;
+ try{if(surface.hasPointerCapture(q.id))surface.releasePointerCapture(q.id)}catch{}
+ surface.style.cursor='';
+ if(!held||q.mode==='done')return;
+ if(!held.dragging){
+  if(cancel||q.mode==='cancel'){putBack();return}
+  lift();stats();return
+ }
+ if(!cancel&&e)track(point(e));
+ let j=held.target;
+ if(cancel||j<0||j===held.from){putBack();return}
+ dropTo(j,true)
+}
+surface.onpointerup=e=>release(e);
+surface.onpointercancel=e=>release(e,true);
+surface.onlostpointercapture=e=>release(e,true);
+window.addEventListener('blur',()=>release(null,true));
+surface.oncontextmenu=e=>e.preventDefault();
+function keySelect(i){
+ if(i>=b.length||won(b,h)||ptr)return;intro=null;
+ if(!held){if(!b[i].length){stats('Pick a ring first.');return}pick(i,guide&&guide[0]===i?guide[2]:1,false);return}
+ if(held.from===i){if(held.n<runLen(i)){held.n++;held.ty=liftY(held.n);note(74,.2,.05);stats()}else putBack();return}
+ dropTo(i,false)
+}
+$('undo').onclick=undo;
+$('restart').onclick=()=>{if(!busy()){reset();save()}};
+function hintCount(i,j){
+ let x=copy(b),n=0,run=runLen(i);
+ while(n<run&&transfer(x,i,j,h)){n++;if(won(x,h))break;let nx=route.get(key(x));if(!nx||nx[0]!==i||nx[1]!==j)break}
+ return Math.max(1,n)
+}
+$('hint').onclick=()=>{
+ if(busy()||won(b,h))return;
+ putBack();settle();
+ let g=route.get(key(b)),onRoute=true;
+ if(!g){
+  let x=copy(b);
+  outer:for(let i=0;i<x.length;i++)for(let j=0;j<x.length;j++){
+   if(!transfer(x,i,j,h))continue;
+   let shortcut=won(x,h)||route.has(key(x));transfer(x,j,i,h);
+   if(shortcut){g=[i,j];break outer}
+  }
+ }
+ if(!g){
+  // Off the verified route: step back through your own moves toward it.
+  let x=copy(b),seen=new Map();onRoute=false;
+  for(let k=history.length-1;k>=0;k--){let [i,j]=history[k];seen.set(key(x),[j,i]);transfer(x,j,i,h)}
+  g=seen.get(key(b))
+ }
+ if(g){guide=[g[0],g[1],onRoute?hintCount(g[0],g[1]):1];stats();note(77)}
+};
+function modal(html){$('panel').innerHTML=html;$('panel').showModal()}
+$('help').onclick=()=>{if(busy())return;modal('<div class="tag">RING RUSH</div><h2>How to play</h2><p>Fill each stake with one color and leave one stake empty.</p><p><b>Drag</b> a ring and let go anywhere: it lands on the stake it is closest to. The green preview shows where.</p><p><b>Several rings:</b> grab lower in a pile of one color to carry the rings above it too. If the stake has room for only some, the rest slide back.</p><p><b>Tap</b> a stack to lift, then tap any stake to drop. Tap lower in the lifted pile to lift more, or the same stack to cancel.</p><p>Keys 1–8 lift and drop (press the same number again to lift one more), Z undo, H hint, Esc cancel. From level 4, mystery rings reveal their color when uncovered.</p><button class="gold" onclick="$(\'panel\').close()">Got it</button>')};
+function victory(){
+ held=null;
+ save();
+ stats('Perfectly sorted!');modal('<div class="tag">✦ &nbsp; LEVEL '+level+' CLEAR &nbsp; ✦</div><h2>Stellar!</h2><p>'+steps.length+' moves · '+(b.length-1)+' colors sorted</p>'+(level===3?'<p>Mystery rings unlock next level.</p>':'')+'<button id="next" class="gold">'+(paused?'Resume journey':'Next level →')+'</button><button id="again">Replay</button><button id="winSave">Progress</button>');
+ $('winSave').onclick=progress;$('next').onclick=()=>{$('panel').close();if(paused)resume();else fresh(level+1)};$('again').onclick=()=>{$('panel').close();reset();save()}
+}
+$('panel').oncancel=e=>{if(won(b,h)){e.preventDefault();victory()}};
+onkeydown=e=>{
+ if(held?.dragging){if(e.key==='Escape')release(null,true);return}
+ if($('panel').open||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(/^[1-8]$/.test(e.key))keySelect(+e.key-1);
+ else if(e.key==='z'||e.key==='Z')undo();
+ else if(e.key==='h'||e.key==='H')$('hint').click();
+ else if(e.key==='Escape'&&held)putBack()
+};
+function closeProgress(){$('panel').close();if(won(b,h))victory()}
+function progress(){
+ if(busy())return;
+ modal('<div class="tag">RING RUSH</div><h2>Progress</h2><p>Level '+level+(paused?' · Replay':'')+' · '+medals.length+' solved</p><p id="status">'+(stored?'Saved in this browser':'Browser storage unavailable. Export before leaving.')+'</p>'+(paused?'<button id="resume" class="gold">Resume level '+paused.level+'</button>':'')+'<div id="records"></div><button id="exportBtn">Export code</button><button id="importBtn">Import code</button><br><button id="close" class="gold">Back to game</button>');
+ $('close').onclick=closeProgress;
+ if(paused)$('resume').onclick=()=>{$('panel').close();resume()};
+ const list=$('records');
+ medals.slice().reverse().forEach((record,index)=>{
+  let n=medals.length-index,btn=document.createElement('button');
+  btn.innerHTML='<span>✓ Level '+n+'</span><small>'+(record.best?'Best · '+record.best+' moves':'Solved')+'</small><span>'+(record.board?'Replay':'Remix')+'</span>';
+  btn.onclick=()=>{
+   if(!paused)paused=current();
+   $('panel').close();
+   if(record.board)loadBoard(record.board);else fresh(n)
+  };
+  list.append(btn)
+ });
+ $('exportBtn').onclick=()=>transferMenu(false);
+ $('importBtn').onclick=()=>transferMenu(true)
+}
+$('saves').onclick=progress;
+// Portable format RR1: random salt, IV, AES-GCM ciphertext and authentication tag.
+const enc=new TextEncoder();
+async function derive(pass,salt){
+ const raw=await crypto.subtle.importKey('raw',enc.encode(pass.normalize('NFC')),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt},raw,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+}
+function cipher(iv){return {name:'AES-GCM',iv,additionalData:enc.encode('RingRush/RR1')}}
+function encodeBytes(buf){
+ let str='';for(let i=0;i<buf.length;i+=16384)str+=String.fromCharCode(...buf.subarray(i,i+16384));
+ return btoa(str).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+}
+async function exportCode(pass){
+ let salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+ let bytes=enc.encode(JSON.stringify(snapshot()));
+ let data=new Uint8Array(await crypto.subtle.encrypt(cipher(iv),await derive(pass,salt),bytes));
+ let out=new Uint8Array(28+data.length);out.set(salt);out.set(iv,16);out.set(data,28);
+ return 'RR1.'+encodeBytes(out)
+}
+async function readCode(code,pass){
+ code=code.replace(/\s/g,'');
+ if(code.length>16000000||!/^RR1\.[\w-]+$/.test(code))throw Error();
+ let bytes=Uint8Array.from(atob(code.slice(4).replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));
+ if('RR1.'+encodeBytes(bytes)!==code)throw Error();
+ let plain=await crypto.subtle.decrypt(cipher(bytes.slice(16,28)),await derive(pass,bytes.slice(0,16)),bytes.slice(28));
+ return validate(JSON.parse(new TextDecoder().decode(plain)))
+}
+function transferMenu(importing){
+ modal('<div class="tag">RING RUSH</div><h2>'+(importing?'Import progress':'Export progress')+'</h2><p>'+(importing?'Paste your RR1 code and enter the original passphrase. You can review it before replacing this save.':'Choose a private passphrase of at least 8 characters. Keep it separately. You need both the code and passphrase on your other device.')+'</p><label>Save code<textarea id="code" autocapitalize="off" spellcheck="false" placeholder="RR1.…" '+(importing?'':'readonly')+'></textarea></label><label>Passphrase<input id="secret" type="password" autocomplete="off" maxlength="512"></label><p id="status" role="status"></p><button id="back">Back</button><button class="gold" id="run">'+(importing?'Check code':'Create code')+'</button>');
+ let run=$('run'),pass=$('secret'),status=$('status'),area=$('code');
+ $('back').onclick=progress;
+ if(!window.crypto?.subtle){status.textContent='Encryption unavailable. Open this file in a secure browser window or over HTTPS.';run.disabled=true;return}
+ run.onclick=async()=>{
+  if(pass.value.length<8){status.textContent='Enter at least 8 characters.';return}
+  run.disabled=true;status.textContent='Working…';
+  try{
+   if(importing){
+    let data=await readCode(area.value,pass.value);
+    if(!run.isConnected||!$('panel').open)return;
+    let moves=Array.isArray(data.active.g)?data.active.g.length:data.active.m.length;
+    modal('<div class="tag">IMPORT PREVIEW</div><h2>Level '+data.active.level+'</h2><p>'+data.medals.length+' solved · '+moves+' moves on this board</p><p>This replaces your current save, including your level history.</p><p id="status"></p><button id="cancel">Cancel</button><button class="gold" id="apply">Replace save</button>');
+    $('cancel').onclick=progress;
+    $('apply').onclick=()=>{
+     try{localStorage.setItem(slot,JSON.stringify(data))}catch{$('status').textContent='Cannot store this save. Your progress is unchanged.';return}
+     $('panel').close();restore(data)
+    }
+   }else{
+    area.value=await exportCode(pass.value);
+    if(!run.isConnected||!$('panel').open)return;
+    pass.value='';pass.parentElement.hidden=true;pass.parentElement.style.display='none';
+    status.textContent='Ready. Save the entire code and keep your passphrase.';
+    run.textContent='Copy code';
+    run.onclick=async()=>{
+     area.focus();area.select();area.setSelectionRange(0,area.value.length);
+     try{await navigator.clipboard.writeText(area.value);status.textContent='Code copied.'}
+     catch{status.textContent='Code selected. Use Copy on your device.'}
+    };
+   }
+  }catch{status.textContent=importing?'Invalid code or passphrase. Your save is unchanged.':'Export failed. Please try again.'}
+  finally{run.disabled=false}
+ }
+}
+onresize=layout;
+function boot(){
+ let raw;
+ try{
+  raw=localStorage.getItem(slot);
+  if(raw){restore(validate(JSON.parse(raw)));return}
+  let old=JSON.parse(localStorage.getItem('rush.4'));
+  if(old){
+   let active={...old,p:pack(old.path),m:pack(old.history)};
+   delete active.path;delete active.history;delete active.mute;
+   if(!Number.isSafeInteger(active.level)||active.level>1000000)throw Error();
+   restore(validate({v:5,active,paused:null,mute:!!old.mute,medals:Array.from({length:active.level-1},()=>({best:0}))}));return
+  }
+ }catch{
+  if(raw)try{localStorage.setItem(slot+'.backup',raw)}catch{}
+ }
+ fresh(1);soundIcon()
+}
+boot()
+// Some mobile views deliver touchend without a synthesized click after a drag.
+let pressed=null;
+document.addEventListener('touchstart',e=>{
+ const button=e.target.closest('button');
+ pressed=button&&e.touches.length===1?{button,x:e.touches[0].clientX,y:e.touches[0].clientY}:null
+},{passive:true});
+document.addEventListener('touchmove',e=>{
+ if(pressed&&Math.hypot(e.touches[0].clientX-pressed.x,e.touches[0].clientY-pressed.y)>12)pressed=null
+},{passive:true});
+document.addEventListener('touchcancel',()=>pressed=null);
+document.addEventListener('touchend',e=>{
+ const tap=pressed;pressed=null;
+ if(!tap||!e.cancelable||e.touches.length)return;
+ const finger=e.changedTouches[0];
+ if(!tap.button.contains(document.elementFromPoint(finger.clientX,finger.clientY)))return;
+ e.preventDefault();tap.button.click()
+},{passive:false});
+</script></body></html>
