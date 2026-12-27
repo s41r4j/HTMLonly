@@ -47,16 +47,16 @@ window.HTMLONLY_MANIFEST = {
       "name": "Art"
     },
     {
-      "id": "Blogs Templates",
-      "name": "Blogs Templates"
-    },
-    {
-      "id": "HTML supremacy",
-      "name": "HTML supremacy"
-    },
-    {
       "id": "Gate",
       "name": "Gate"
+    },
+    {
+      "id": "HTMLsupremacy",
+      "name": "HTMLsupremacy"
+    },
+    {
+      "id": "Templates",
+      "name": "Templates"
     }
   ],
   "pages": [
@@ -64,10 +64,10 @@ window.HTMLONLY_MANIFEST = {
       "file": "files/Art/Home.html",
       "title": "Sai Darbar · Saiwada 3D",
       "tags": [],
+      "thumb": "thumbs/art-home.jpg",
       "folder": "Art",
       "size": 8015617,
-      "modified": "2026-12-17T16:14:42Z",
-      "thumb": "thumbs/art-home.jpg"
+      "modified": "2026-12-17T16:14:42Z"
     },
     {
       "file": "files/Art/UIM.html",
@@ -77,16 +77,6 @@ window.HTMLONLY_MANIFEST = {
       "thumb": "thumbs/art-uim.jpg",
       "folder": "Art",
       "size": 1283290,
-      "modified": "2026-12-13T18:17:56Z"
-    },
-    {
-      "file": "files/Blogs Templates/TheThroughts.html",
-      "title": "The Thought",
-      "description": "A slow blog about ideas worth keeping.",
-      "tags": [],
-      "thumb": "thumbs/blogs-templates-thethroughts.jpg",
-      "folder": "Blogs Templates",
-      "size": 54693,
       "modified": "2026-12-13T18:17:56Z"
     },
     {
@@ -145,6 +135,22 @@ window.HTMLONLY_MANIFEST = {
       "modified": "2026-11-27T13:02:58Z"
     },
     {
+      "file": "files/Games/any-word-is-an-island.html",
+      "title": "Any word is an island",
+      "tags": [],
+      "folder": "Games",
+      "size": 259624,
+      "modified": "2026-12-23T17:10:19Z"
+    },
+    {
+      "file": "files/Games/Little Tide.html",
+      "title": "Little Tide",
+      "tags": [],
+      "folder": "Games",
+      "size": 57022,
+      "modified": "2026-12-23T17:10:19Z"
+    },
+    {
       "file": "files/Games/retro.html",
       "title": "Retro Arcade",
       "description": "A retro arcade in a single file.",
@@ -157,6 +163,14 @@ window.HTMLONLY_MANIFEST = {
       "folder": "Games",
       "size": 102295,
       "modified": "2026-11-27T13:41:08Z"
+    },
+    {
+      "file": "files/Games/Ring Rush.html",
+      "title": "Ring Rush",
+      "tags": [],
+      "folder": "Games",
+      "size": 40304,
+      "modified": "2026-12-21T11:53:59Z"
     },
     {
       "file": "files/Games/VOID_legacy.html",
@@ -184,8 +198,8 @@ window.HTMLONLY_MANIFEST = {
       "color": "#475569",
       "thumb": "thumbs/void-nightly.jpg",
       "folder": "Games",
-      "size": 40061919,
-      "modified": "2026-12-13T18:17:56Z"
+      "size": 37855552,
+      "modified": "2026-12-23T17:10:19Z"
     },
     {
       "file": "files/Gate/GATE-Study.html",
@@ -197,23 +211,14 @@ window.HTMLONLY_MANIFEST = {
       "modified": "2026-12-14T15:26:24Z"
     },
     {
-      "file": "files/HTML supremacy/HTML for All.html",
+      "file": "files/HTMLsupremacy/HTML for All.html",
       "title": "HTML for All",
       "description": "HTML for All: one HTML file holding a film drawn by code, a whole PC, a code studio in ten languages, an on-device AI and a painter. Everything you make is saved in your browser.",
       "tags": [],
-      "folder": "HTML supremacy",
+      "thumb": "thumbs/html-supremacy-html-for-all.jpg",
+      "folder": "HTMLsupremacy",
       "size": 15149398,
-      "modified": "2026-12-17T16:14:42Z",
-      "thumb": "thumbs/html-supremacy-html-for-all.jpg"
-    },
-    {
-      "file": "files/HTML supremacy/The_Voyager_Logbook.html",
-      "title": "The Voyager Logbook",
-      "tags": [],
-      "folder": "HTML supremacy",
-      "size": 5331319,
-      "modified": "2026-12-17T16:14:42Z",
-      "thumb": "thumbs/html-supremacy-the-voyager-logbook.jpg"
+      "modified": "2026-12-17T16:14:42Z"
     },
     {
       "file": "files/Indexes/AI_Model_Calendar.html",
@@ -230,6 +235,31 @@ window.HTMLONLY_MANIFEST = {
       "modified": "2026-11-24T20:56:00Z"
     },
     {
+      "file": "files/Indexes/Artificial_Who_Is_Who.html",
+      "title": "Artificial — Who’s who?",
+      "tags": [],
+      "folder": "Indexes",
+      "size": 1889477,
+      "modified": "2026-12-23T17:10:19Z"
+    },
+    {
+      "file": "files/Indexes/Dreampedia-Ultimate.html",
+      "title": "Dreampedia",
+      "tags": [],
+      "folder": "Indexes",
+      "size": 2903003,
+      "modified": "2026-12-23T17:10:19Z"
+    },
+    {
+      "file": "files/Indexes/The_Voyager_Logbook.html",
+      "title": "The Voyager Logbook",
+      "tags": [],
+      "thumb": "thumbs/html-supremacy-the-voyager-logbook.jpg",
+      "folder": "Indexes",
+      "size": 5331319,
+      "modified": "2026-12-17T16:14:42Z"
+    },
+    {
       "file": "files/Indexes/Viral_Repos.html",
       "title": "Repo Index",
       "description": "An archive of GitHub repositories that went viral, 2022–2026.",
@@ -244,13 +274,23 @@ window.HTMLONLY_MANIFEST = {
       "modified": "2026-11-15T17:04:15Z"
     },
     {
+      "file": "files/Templates/TheThroughts.html",
+      "title": "The Thought",
+      "description": "A slow blog about ideas worth keeping.",
+      "tags": [],
+      "thumb": "thumbs/blogs-templates-thethroughts.jpg",
+      "folder": "Templates",
+      "size": 54693,
+      "modified": "2026-12-13T18:17:56Z"
+    },
+    {
       "file": "files/Utility/Image-Memory-Reader.html",
       "title": "Image Memory Reader",
       "tags": [],
+      "thumb": "thumbs/utility-image-memory-reader.jpg",
       "folder": "Utility",
       "size": 20750,
-      "modified": "2026-12-17T16:14:42Z",
-      "thumb": "thumbs/utility-image-memory-reader.jpg"
+      "modified": "2026-12-17T16:14:42Z"
     },
     {
       "file": "files/Utility/image-to-pdf.html",

@@ -22,7 +22,8 @@ GitHub Pages workflow runs this script and publishes the rebuilt site.
 Ordering: folders are sorted by name. Start a folder name with a number to
 choose the order yourself ("1 Games", "2 Tools"); the number is hidden on the
 site. Titles, descriptions, tags, colours and thumbnails you set before are
-kept, even when a page moves to another folder or is renamed.
+kept, even when a page moves to another folder or is renamed. Links to other
+websites (a "file" starting with https://) are kept as they are.
 
 Only the standard library is used.
 """
@@ -62,6 +63,10 @@ CHROME_CANDIDATES = [
     "google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome", "msedge",
 ]
 ORDER_PREFIX = re.compile(r"^(\d+)[\s._-]+(?=\S)")
+
+
+def is_link(file: str) -> bool:
+    return bool(re.match(r"https?://", file, re.I))
 
 
 def hidden(name: str) -> bool:
@@ -275,6 +280,12 @@ def main() -> None:
         if entry.get("thumb") and not (ROOT / entry["thumb"]).exists():
             del entry["thumb"]
         pages.append(entry)
+    # links to other websites have no file here: they stay until you remove them from the manifest
+    folder_ids = {f["id"] for f in folders}
+    for p in old_pages:
+        if is_link(p["file"]) and p["file"] not in ignore:
+            used.add(id(p))
+            pages.append({k: v for k, v in p.items() if k != "folder" or v in folder_ids})
     for p in old_pages:
         if id(p) not in used and p["file"] not in {x[0] for x in found}:
             log.append(f"- page     {p['file']}")
@@ -286,7 +297,7 @@ def main() -> None:
             log.append("! thumbnails skipped: no Chrome/Chromium/Edge found")
         else:
             for pg in pages:
-                if (pg.get("thumb") and not a.force) or Path(pg["file"]).suffix.lower() not in PAGE_EXT:
+                if is_link(pg["file"]) or (pg.get("thumb") and not a.force) or Path(pg["file"]).suffix.lower() not in PAGE_EXT:
                     continue
                 rel = Path(pg["file"]).relative_to("files") if pg["file"].startswith("files/") else Path(pg["file"])
                 slug = re.sub(r"[^a-z0-9]+", "-", rel.with_suffix("").as_posix().lower()).strip("-") or "page"

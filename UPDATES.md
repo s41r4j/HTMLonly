@@ -5,6 +5,12 @@ Newest first. Each `## Title` is one update; everything under it (paragraphs and
 in the site under "What's new". Returning visitors get a small notice when a new
 title appears at the top.
 
+## Drop anything in, save links, face one disaster
+- **Drag files, folders or links into the window.** Pictures, PDFs, video, audio, text and zips preview right here. They stay in your browser and are never uploaded.
+- **Name a file `https://…` and it becomes a link** with a live preview of the site. Pasting an address works too.
+- **One disaster per file, completely redrawn.** Everything on screen has weight now: icons, buttons and panels float, fall, freeze, burn and fly. Then the page rebuilds itself from its own blueprint and your file opens. Switch it off in Settings.
+- Fixed: Commander, the shortcuts list and the buttons in Settings work again.
+
 ## Make any file. Open it at your own risk.
 - Right-click → **New** makes `.html`, `.txt`, `.py`, `.md`, `.png`, or any file type you name. Files are kept in your browser.
 - Edit them in the built-in text editor. HTML files run in the preview pane like any page.

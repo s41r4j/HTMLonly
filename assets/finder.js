@@ -6,6 +6,8 @@
    Data:    manifest.js  (window.HTMLONLY_MANIFEST)
    Local:   localStorage "htmlonly:v1" holds your edits, layout and prefs.
             Export them back to manifest.js from the UI to publish.
+   Files:   dropped files live in IndexedDB (assets/vault.js).
+   Nature:  assets/nature.js, one disaster per file that is not HTML.
    ========================================================================== */
 (() => {
 'use strict';
@@ -35,6 +37,7 @@ const scText = s => skin() === 'mac' ? s : s.replace(/⌘⌫/g, 'Del').replace(/
 const MB = 28;          // menu bar height
 const DOCK_SPACE = 86;  // room kept free for the dock
 const ROOT = 'root';
+const V = window.HTMLonlyVault, NATURE = window.HTMLonlyNature;
 
 /* ------------------------------------------------------------------ icons */
 const P_FOLDER = '<path d="M3.5 7v11a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5V9a1.5 1.5 0 0 0-1.5-1.5h-7.2L10 5H5a1.5 1.5 0 0 0-1.5 1.5z"/>';
@@ -154,14 +157,19 @@ const store = (() => {
   s.recents = record(s.recents); s.prefs = record(s.prefs); s.wins = record(s.wins); s.files = record(s.files);
   return s;
 })();
-let saveTimer;
-function persist() {
+let saveTimer, savePending = false, saveWarned = false;
+function saveNow() {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }, 120);
+  try { localStorage.setItem(KEY, JSON.stringify(store)); savePending = saveWarned = false; return true; }
+  catch (e) {
+    if (!saveWarned) { saveWarned = true; setTimeout(() => toast('Your last change could not be saved: this browser’s storage is full or switched off.')); }
+    return false;
+  }
 }
+function persist() { savePending = true; clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 120); }
 const prefs = store.prefs = Object.assign({
   theme: 'auto', accent: 'blue', winAccent: '', ubuAccent: 'orange', wallpaper: 'bloom', skin: '', iconSize: 64, view: 'icons', arrange: 'none',
-  sort: { key: 'manual', dir: 1 }, foldersFirst: true, sidebar: true, pathbar: true, statusbar: true, preview: true, pvW: 400, openIn: 'tab', views: {}, sbClosed: {},
+  sort: { key: 'manual', dir: 1 }, foldersFirst: true, sidebar: true, pathbar: true, statusbar: true, preview: true, pvW: 400, openIn: 'tab', disasters: true, views: {}, sbClosed: {},
 }, store.prefs);
 prefs.views = record(prefs.views);
 prefs.sbClosed = record(prefs.sbClosed);
@@ -227,7 +235,7 @@ function rebuild() {
   }
   for (const [id, f] of Object.entries(store.files)) {
     if (!f || db.pages.has(id)) continue;
-    db.pages.set(id, { kind: 'page', id, local: true, title: f.name, file: f.name, folder: f.folder || ROOT, tags: [], size: f.size || 0, modified: f.modified, created: f.created });
+    db.pages.set(id, { kind: 'page', id, local: true, title: f.name, file: f.url || f.name, folder: f.folder || ROOT, tags: [], size: f.size || 0, modified: f.modified, created: f.created });
   }
   for (const [id, e] of Object.entries(store.edits.p)) {
     if (e._gone) { db.pages.delete(id); continue; }
@@ -261,7 +269,9 @@ const keyOf = it => (it.kind === 'folder' ? 'f:' : 'p:') + it.id;
 const byKey = k => !k ? null : k[0] === 'f' ? db.folders.get(k.slice(2)) : db.pages.get(k.slice(2));
 const nameOf = it => it.kind === 'folder' ? it.name : (it.title || it.file);
 const parentOf = it => it.kind === 'folder' ? it.parent : it.folder;
-const hrefOf = p => p.local ? localUrl(p) : /^[a-z][a-z0-9+.-]*:/i.test(p.file) ? p.file : p.file.split('/').map(encodeURIComponent).join('/');
+// a page whose file is a web address is a link, wherever it came from
+const linkOf = p => p && p.kind === 'page' && /^https?:\/\//i.test(p.file) ? p.file : '';
+const hrefOf = p => linkOf(p) ? p.file : p.local ? localUrl(p) : /^[a-z][a-z0-9+.-]*:/i.test(p.file) ? p.file : p.file.split('/').map(encodeURIComponent).join('/');
 const absUrl = h => new URL(h, location.href).href;
 
 function ancestors(fid) {
@@ -348,19 +358,22 @@ const FTYPES = [ // id, extensions, mac/ubuntu word, Windows word, colour, emble
   ['archive', /^(zip|rar|7z|tar|gz|tgz|bz2|xz)$/, 'archive', 'File', '#a2845e', 'archive'],
 ];
 const KIND_NAMES = { py: 'Python script', js: 'JavaScript', ts: 'TypeScript', css: 'CSS stylesheet', md: 'Markdown document', json: 'JSON document', csv: 'CSV document', txt: 'Plain text', pdf: 'PDF document', svg: 'SVG image', mp4: 'MPEG-4 movie', mov: 'QuickTime movie', mp3: 'MP3 audio', zip: 'ZIP archive' };
+// what the bytes say beats a wrong extension (a PNG called notes.txt is still a PNG)
+const localExt = f => (f.sn && V.realType(f.name, { ext: f.sn[0], binary: f.sn[1] })) || V.extOf(f.name);
 function extOf(it) {
   if (!it || it.kind !== 'page') return '';
+  if (it.local && store.files[it.id]) return linkOf(it) ? '' : localExt(store.files[it.id]);
   if (!it.local && /^[a-z][a-z0-9+.-]*:/i.test(it.file)) return 'html';
   const base = String(it.local ? it.title || '' : it.file || '').split(/[?#]/)[0].split('/').pop();
   const m = /\.([a-z0-9]{1,10})$/i.exec(base);
   return m ? m[1].toLowerCase() : it.local ? '' : 'html';
 }
-const isHTML = it => !!it && it.kind === 'page' && /^html?$/.test(extOf(it));
+const isHTML = it => !!it && it.kind === 'page' && !linkOf(it) && /^html?$/.test(extOf(it));
 const ftype = it => { const e = extOf(it); return FTYPES.find(t => t[1].test(e)) || null; };
 const kindOf = it => {
   const w = skin() === 'win';
   if (it.kind === 'folder') return w ? 'File folder' : 'Folder';
-  if (!it.local && /^https?:/i.test(it.file)) return w ? 'Internet Shortcut' : 'Web Link';
+  if (linkOf(it)) return w ? 'Internet Shortcut' : 'Web Link';
   if (isHTML(it)) return w ? 'HTML Document' : 'HTML document';
   const e = extOf(it), t = ftype(it);
   if (!e) return w ? 'File' : 'Document';
@@ -368,16 +381,34 @@ const kindOf = it => {
   return KIND_NAMES[e] || `${e.toUpperCase()} ${t ? t[2] : 'file'}`;
 };
 const LOCAL_URLS = new Map();
-const mimeOf = name => { const e = (/\.([a-z0-9]+)$/i.exec(name || '') || [])[1] || ''; return /^html?$/i.test(e) ? 'text/html;charset=utf-8' : /^svg$/i.test(e) ? 'image/svg+xml' : 'text/plain;charset=utf-8'; };
+function blobOf(id) {
+  const f = store.files[id]; if (!f) return null;
+  const type = V.mimeOf(localExt(f)), r = f.blob && V.mem.get(id);
+  if (f.blob) return r ? r.blob.slice(0, r.blob.size, type) : null;
+  return new Blob([f.content || ''], { type });
+}
 function localUrl(p) {
   const f = store.files[p.id]; if (!f) return 'about:blank';
   const c = LOCAL_URLS.get(p.id);
   if (c && c.m === f.modified && c.n === f.name) return c.u;
+  const b = blobOf(p.id); if (!b) return 'about:blank';
   if (c) URL.revokeObjectURL(c.u);
-  const u = URL.createObjectURL(new Blob([f.content || ''], { type: mimeOf(f.name) }));
+  const u = URL.createObjectURL(b);
   LOCAL_URLS.set(p.id, { m: f.modified, n: f.name, u });
   return u;
 }
+const THUMB_URLS = new Map();
+function localThumb(p) {
+  const r = p.local && V.mem.get(p.id); if (!r || !r.thumb) return '';
+  if (!THUMB_URLS.has(p.id)) THUMB_URLS.set(p.id, URL.createObjectURL(r.thumb));
+  return THUMB_URLS.get(p.id);
+}
+async function textOf(it, max = 2e6) {
+  if (it.local) { const b = blobOf(it.id); if (!b) throw new Error('gone'); return b.slice(0, max).text(); }
+  const r = await fetch(hrefOf(it)); if (!r.ok) throw new Error(r.status);
+  return (await r.blob()).slice(0, max).text();
+}
+const FAV_BAD = new Set(); // sites without a favicon.ico
 function colorFor(id) {
   const pal = ['#0a84ff', '#5e5ce6', '#bf5af2', '#ff375f', '#ff9f0a', '#30d158', '#64d2ff', '#ff453a'];
   let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -403,8 +434,16 @@ function folderIcon(f, size) {
 }
 function pageIcon(p, size, o = {}) {
   const px = typeof size === 'number' ? size : 52;
+  const link = linkOf(p);
+  if (link) {
+    let origin = ''; try { origin = new URL(link).origin; } catch (e) {}
+    const fav = origin && !FAV_BAD.has(origin) ? `<img class="fav" src="${esc(origin)}/favicon.ico" data-fav="${esc(origin)}" alt="" loading="lazy" draggable="false" referrerpolicy="no-referrer">` : '';
+    return `<span class="di nh lk${px < 30 ? ' sm' : ''}" style="font-size:${fsz(size)};--dc:${esc(p.color || colorFor(origin))}"><i></i><em>${ic('globe')}</em>${fav}${px >= 44 ? '<u>LINK</u>' : ''}</span>`;
+  }
   if (!isHTML(p)) {
     const t = ftype(p), e = extOf(p);
+    const lt = !o.noThumb && px >= 40 && localThumb(p);
+    if (lt) return `<span class="ti fimg${t && t[0] === 'video' ? ' fvid' : ''}" style="font-size:${fsz(size)}"><img src="${esc(lt)}" alt="" draggable="false"></span>`;
     if (t && t[0] === 'image' && !p.local && !o.noThumb && px >= 40 && !p._badThumb) return `<span class="ti fimg" style="font-size:${fsz(size)}"><img src="${esc(hrefOf(p))}" alt="" loading="lazy" draggable="false"></span>`;
     const sm = px < 30;
     return `<span class="di nh${sm ? ' sm' : ''}" style="font-size:${fsz(size)};--dc:${t ? t[4] : '#8e8e93'}"><i></i><em>${!sm ? ic(t ? t[5] : 'doc') : ''}</em>${px >= 44 ? `<u>${esc((e || 'file').toUpperCase().slice(0, 5))}</u>` : ''}</span>`;
@@ -423,7 +462,9 @@ function trashSVG(full) {
 // a broken thumbnail falls back to the document icon
 document.addEventListener('error', e => {
   const img = e.target;
-  if (!(img instanceof HTMLImageElement) || !img.dataset.thumb) return;
+  if (!(img instanceof HTMLImageElement)) return;
+  if (img.dataset.fav) { FAV_BAD.add(img.dataset.fav); img.remove(); return; }
+  if (!img.dataset.thumb) return;
   const p = db.pages.get(img.dataset.thumb); if (!p) return;
   p._badThumb = true;
   const box = img.closest('.ti'); if (!box) return;
@@ -433,14 +474,19 @@ document.addEventListener('error', e => {
 /* -------------------------------------------------------- edits and undo */
 const undos = [];
 let baseline = '', dirty = false;
-function snap(label) {
-  undos.push({ label, edits: clone(store.edits), pos: clone(POS), files: clone(store.files) });
-  if (undos.length > 60) undos.shift();
-}
+const shot = label => ({ label, edits: clone(store.edits), pos: clone(POS), files: clone(store.files) });
+function snap(label, s = shot(label)) { undos.push(s); if (undos.length > 60) undos.shift(); }
 function undo() {
   const u = undos.pop();
   if (!u) { toast('Nothing to undo'); return; }
-  store.edits = u.edits; POS = store.pos = u.pos; if (u.files) store.files = u.files;
+  const now = store.files;
+  store.edits = u.edits; POS = store.pos = u.pos; store.files = u.files;
+  for (const [id, f] of Object.entries(store.files)) {
+    const g = now[id];
+    if (g) { // undoing a move or a rename must not throw away text typed since
+      for (const k of ['content', 'blob', 'size', 'modified', 'sn', 'tpl']) { if (g[k] === undefined) delete f[k]; else f[k] = g[k]; }
+    } else if (f.blob && V.mem.has(id)) { const r = V.mem.get(id); V.put(id, r.blob, r.thumb).catch(() => {}); } // another tab may have swept it up
+  }
   rebuild(); persist(); markDirty(); render(); renderDock(); renderWidgets();
   toast(`Undid ${u.label}`);
 }
@@ -476,13 +522,13 @@ function exportManifest() {
   };
   walk(ROOT);
   const pIdx = p => mPageById.has(p.id) ? mPageById.get(p.id).i : 1e6;
-  const pages = [...db.pages.values()].filter(p => !p.local).sort((a, b) => pIdx(a) - pIdx(b) || nameOf(a).localeCompare(nameOf(b))).map(p => {
+  const pages = [...db.pages.values()].filter(p => !p.local || linkOf(p)).sort((a, b) => pIdx(a) - pIdx(b) || nameOf(a).localeCompare(nameOf(b))).map(p => {
     const o = { file: p.file, title: p.title || p.file };
     if (p.id !== p.file) o.id = p.id;
     if (p.folder !== ROOT) o.folder = p.folder;
     for (const k of ['icon', 'color', 'tags', 'description', 'thumb', 'size', 'modified']) {
       const v = p[k];
-      if (v == null || v === '' || (Array.isArray(v) && !v.length && k !== 'tags')) continue;
+      if (v == null || v === '' || (k === 'size' && linkOf(p)) || (Array.isArray(v) && !v.length && k !== 'tags')) continue;
       o[k] = v;
     }
     if (p.trashed) o.trashed = true;
@@ -536,7 +582,7 @@ async function copyText(text, msg) {
   if (msg) toast(msg);
 }
 async function resetLocal() {
-  const ok = await macAlert({ title: 'Discard local changes?', text: 'Folders, names, tags, trash and icon positions go back to the published version. Settings are kept.', ok: 'Discard', danger: true });
+  const ok = await macAlert({ title: 'Discard local changes?', text: 'Folders, names, tags, trash and icon positions go back to the published version. Settings, and files and links you added, are kept.', ok: 'Discard', danger: true });
   if (!ok) return;
   snap('Discard Changes');
   store.edits = { f: {}, p: {} }; POS = store.pos = clone(M.layout || {});
@@ -638,7 +684,7 @@ function goneItems(keys) {
 }
 async function deleteForever(keys) {
   const n = keys.length;
-  const ok = await macAlert({ title: n === 1 ? `Delete “${trunc(nameOf(byKey(keys[0])), 40)}” immediately?` : `Delete ${n} items immediately?`, text: 'They disappear from the site listing. Files stay in your repository; the export adds them to the ignore list.', ok: 'Delete', danger: true });
+  const ok = await macAlert({ title: n === 1 ? `Delete “${trunc(nameOf(byKey(keys[0])), 40)}” immediately?` : `Delete ${n} items immediately?`, text: keys.every(k => (byKey(k) || {}).local) ? 'The only copy is in this browser. You can undo until you close the page.' : 'They disappear from the site listing. Files stay in your repository; the export adds them to the ignore list.', ok: 'Delete', danger: true });
   if (!ok) return;
   snap('Delete');
   goneItems(keys);
@@ -681,7 +727,16 @@ function renameItem(k, v) {
   v = String(v || '').trim();
   if (!v || v === nameOf(it)) return;
   snap('Rename');
-  if (it.local && store.files[it.id]) { store.files[it.id].name = v; it.title = it.file = v; persist(); return; }
+  const f = it.local && store.files[it.id];
+  if (f) {
+    const url = V.parseLink(v);
+    if (url && !f.url && (f.blob || (f.content && !f.tpl))) { undos.pop(); toast('This file has contents, so it can’t turn into a link. Make a new one with that name instead.'); return; }
+    if (url) { f.url = url; f.size = 0; delete f.content; delete f.tpl; }
+    f.name = v; f.modified = new Date().toISOString();
+    ppKey = undefined; rebuild(); persist(); markDirty();
+    if (!f.url) offerLink(it.id);
+    return;
+  }
   if (it.kind === 'folder') editFolder(it.id, { name: v }); else editPage(it.id, { title: v });
 }
 function touchRecent(id) {
@@ -757,7 +812,7 @@ const cmpName = (a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { numeri
 const ordOf = it => { const o = ORD.get(keyOf(it)); return o == null ? 1e9 : o; };
 const byOrd = (a, b) => ordOf(a) - ordOf(b);
 const sizeOf = it => it.kind === 'page' ? it.size || 0 : descendants(it.id).reduce((a, c) => a + (c.kind === 'page' ? c.size || 0 : 0), 0);
-const kindRank = it => it.kind === 'folder' ? 0 : /^https?:/i.test(it.file) ? 2 : 1;
+const kindRank = it => it.kind === 'folder' ? 0 : linkOf(it) ? 2 : 1;
 const tagRank = it => { const r = (it.tags || []).map(t => TAGS.findIndex(x => x.id === t)).filter(i => i >= 0); return r.length ? Math.min(...r) : 99; };
 const SORTS = [['manual', 'Manual'], ['name', 'Name'], ['kind', 'Kind'], ['date', 'Date Modified'], ['size', 'Size'], ['tags', 'Tags']];
 const SORT_DIR = { manual: ['As Arranged', 'Reversed'], name: ['A to Z', 'Z to A'], kind: ['Folders First', 'Pages First'], date: ['Newest First', 'Oldest First'], size: ['Largest First', 'Smallest First'], tags: ['Tag Order', 'Reversed'] };
@@ -930,8 +985,9 @@ function openItem(it, o = {}) {
     showFinder(); go({ t: 'folder', id: it.id }); return;
   }
   touchRecent(it.id);
-  if (!isHTML(it)) { doom(it); return; }
+  if (!linkOf(it) && !isHTML(it)) { doom(it); return; }
   const href = hrefOf(it);
+  if (href === 'about:blank') { toast('This file’s contents are no longer in this browser'); return; }
   const mode = o.newTab ? 'tab' : (o.mode || prefs.openIn);
   if (mode === 'ql') { showQL(keyOf(it)); return; }
   if (mode === 'same') { location.href = href; return; }
@@ -1118,7 +1174,7 @@ function emptyHTML() {
     recents: ['clock', 'No recents yet', 'Pages you open show up here.'],
     search: ['search', 'No results', 'Try another word, a tag name or part of a file name.'],
     tag: ['tag', 'Nothing tagged yet', 'Right-click something and pick a colour to tag it.'],
-  }[cur.t] || ['folder', 'This folder is empty', 'Drag pages here, or press ⌥⌘N for a new folder.'];
+  }[cur.t] || ['folder', 'This folder is empty', 'Drop files or links here from your computer, or press ⌥⌘N for a new folder.'];
   return `<div class="empty-st">${ic(m[0])}<b>${m[1]}</b><span>${esc(scText(m[2]))}</span></div>`;
 }
 function renderContent() {
@@ -1141,7 +1197,7 @@ function iconItemHTML(it) {
   const k = keyOf(it);
   return `<div class="it${sel.has(k) ? ' sel' : ''}" data-key="${esc(k)}" data-sig="${esc(sigOf(it))}" role="option" title="${esc(nameOf(it))}"><div class="ic">${iconFor(it, iconSize())}</div><div class="lb"><span>${hlName(nameOf(it))}</span>${tagDots(it.tags)}</div>${whereHTML(it)}</div>`;
 }
-const sigOf = it => [nameOf(it), it.icon, it.color, (it.tags || []).join(), it.thumb, it._badThumb, iconSize()].join('|');
+const sigOf = it => [nameOf(it), it.icon, it.color, (it.tags || []).join(), it.thumb, it._badThumb, it.file, it.local && V.mem.has(it.id), iconSize()].join('|');
 const PAD_X = 14, PAD_Y = 10;
 function cellSize() { const is = iconSize(); return { cw: Math.max(92, is + 40), ch: is + 54 }; }
 function computeFree(items, width) {
@@ -1299,10 +1355,18 @@ function renderPane(force) {
   const rz = '<div class="pp-rz" title="Drag to resize"></div>';
   const it = ks.length === 1 ? byKey(ks[0]) : null;
   if (it && it.kind === 'page' && !isHTML(it)) {
-    const e = extOf(it);
-    pp.innerHTML = `${rz}<div class="pp-empty pp-nh">${pageIcon(it, 120)}<h3>${esc(nameOf(it))}</h3><div class="sub">${esc(kindOf(it))} · ${esc(fmtSize(it.size))}${it.local ? ' · on this device' : ''}</div>
-      <p class="pp-warn">${ic('alert')}<span>This site speaks HTML only. Opening ${e ? `a .${esc(e)}` : 'this'} file has consequences.</span></p>
-      <div class="pp-btns"><button class="btn pri" data-pp="open">${ic('external')} Open anyway</button>${it.local ? `<button class="btn" data-pp="edit">${ic('pencil')} Edit</button>` : ''}<button class="btn ico" data-pp="dl" title="Download">${ic('download')}</button></div></div>`;
+    const link = linkOf(it), e = extOf(it);
+    const rows = link ? [['Address', link], ['Added', fmtDate(it.modified)], ['Where', pathName(it.folder)]] : [['Kind', kindOf(it)], ['Size', fmtSize(it.size)], ['Modified', fmtDate(it.modified)], ['Where', pathName(it.folder)]];
+    pp.innerHTML = `${rz}
+      <div class="pp-stage"></div>
+      <div class="pp-meta">
+        <div class="pp-hd">${pageIcon(it, 34, { noThumb: true })}<div><h3>${esc(nameOf(it))}</h3><div class="sub">${esc(link ? kindOf(it) : `${kindOf(it)} · ${fmtSize(it.size)}${it.local ? ' · on this device' : ''}`)}</div></div></div>
+        <div class="pp-btns"><button class="btn pri" data-pp="open">${ic('external')} ${link ? 'Visit' : 'Open'}</button>${canEdit(it) ? `<button class="btn" data-pp="edit">${ic('pencil')} Edit</button>` : ''}<button class="btn ico" data-pp="full" title="Full screen preview">${ic('expand')}</button>${link ? `<button class="btn ico" data-pp="link" title="Copy link">${ic('link')}</button>` : `<button class="btn ico" data-pp="dl" title="Download">${ic('download')}</button>`}</div>
+        <p class="pp-tip">${link ? 'Links open in a new tab.' : prefs.disasters ? `This site speaks HTML only. Opening ${e ? `a .${esc(e)} file` : 'this'} has consequences.` : ''}</p>
+        ${it.description ? `<p class="desc">${esc(it.description)}</p>` : ''}
+        <dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd title="${esc(b)}">${esc(b)}</dd>`).join('')}</dl>
+      </div>`;
+    ppTimer = setTimeout(() => { if (ppKey === key) mountView($('.pp-stage', pp), it); }, 120);
     return;
   }
   if (it && it.kind === 'page') {
@@ -1331,7 +1395,7 @@ function renderPane(force) {
     h = `<div class="pp-empty">${ic('layers', 'big')}<h3>${ks.length} items</h3><div class="sub">${sz ? fmtSize(sz) : ''}</div></div>`;
   } else {
     const f = cur.t === 'folder' ? db.folders.get(cur.id) : null;
-    h = `<div class="pp-empty">${f ? folderIcon(f, 120) : ic(cur.t === 'trash' ? 'trash' : cur.t === 'recents' ? 'clock' : cur.t === 'tag' ? 'tag' : 'layers', 'big')}<h3>${esc(locTitle(cur))}</h3><div class="sub">${count(order.length, 'item')}</div><p class="hint">Click a page to try it live here.<br>Double-click to open it.</p></div>`;
+    h = `<div class="pp-empty">${f ? folderIcon(f, 120) : ic(cur.t === 'trash' ? 'trash' : cur.t === 'recents' ? 'clock' : cur.t === 'tag' ? 'tag' : 'layers', 'big')}<h3>${esc(locTitle(cur))}</h3><div class="sub">${count(order.length, 'item')}</div><p class="hint">Click a page to try it live here.<br>Double-click to open it.</p><p class="hint dropin">${ic('download')}<span>Drop in any file, folder or link.<br>It stays in this browser.</span></p></div>`;
   }
   pp.innerHTML = rz + h;
 }
@@ -1340,7 +1404,7 @@ function loadPanePreview(it) {
   if (!stage || $('iframe', stage)) return;
   const ph = $('.pp-ph', stage);
   const loader = elFrom(`<div class="pp-load"><span><i class="spin"></i>Loading ${esc(fmtSize(it.size))}…</span></div>`);
-  const frame = elFrom(`<iframe title="${esc(nameOf(it))}" allow="fullscreen; autoplay; clipboard-write; gamepad; accelerometer; gyroscope" allowfullscreen></iframe>`);
+  const frame = elFrom(`<iframe title="${esc(nameOf(it))}" allow="fullscreen; autoplay; clipboard-write; gamepad; accelerometer; gyroscope" allowfullscreen${sandboxOf(it)}></iframe>`);
   frame.addEventListener('load', () => {
     loader.classList.add('done');
     if (ph) ph.classList.add('done');
@@ -2064,8 +2128,8 @@ function itemMenu(keys) {
   const delNow = inTrash ? { label: L('delNow'), icon: 'x', danger: true, run: () => deleteForever(keys) } : null;
   const props = { label: L('info'), icon: 'info', sc: sk === 'mac' ? '⌘I' : sk === 'win' ? 'Alt+Enter' : 'Ctrl+I', run: () => keys.forEach(getInfo) };
   const fav = items.every(it => (it.tags || []).includes('red'));
-  const edit = one && one.local ? { label: sk === 'win' ? 'Edit in Notepad' : sk === 'ubuntu' ? 'Open With Text Editor' : 'Edit in TextEdit', icon: 'pencil', run: () => openEditor(one.id) } : null;
-  const dl = one && one.kind === 'page' && (one.local || !/^https?:/i.test(one.file)) ? { label: 'Download', icon: 'download', run: () => downloadItem(one) } : null;
+  const edit = one && canEdit(one) ? { label: sk === 'win' ? 'Edit in Notepad' : sk === 'ubuntu' ? 'Open With Text Editor' : 'Edit in TextEdit', icon: 'pencil', run: () => openEditor(one.id) } : null;
+  const dl = one && one.kind === 'page' && !linkOf(one) ? { label: 'Download', icon: 'download', run: () => downloadItem(one) } : null;
   if (sk === 'win') return [
     { row: [
       { icon: 'link', label: 'Copy link', disabled: !one, run: link },
@@ -2227,6 +2291,7 @@ function bgMenu() {
 function invertSel() { const s0 = new Set(sel); sel.clear(); order.forEach(k => { if (!s0.has(k)) sel.add(k); }); syncSel(); }
 function actionsMenu() {
   const keys = [...sel], sk = skin();
+  const make = { label: 'New', icon: 'plus', disabled: cur.t !== 'folder', sub: () => newItems(sk === 'win') };
   const styleSub = { label: 'Style', icon: 'palette', sub: () => [{ label: `Automatic (${OS_NAME[SYS_OS]})`, checked: !prefs.skin, run: () => setSkin('') }, { sep: 1 }, ...SKINS.map(([id, n]) => ({ label: n, checked: prefs.skin === id, run: () => setSkin(id) }))] };
   const tail = [
     { label: 'Commander', icon: 'cmd', sc: '⌘K', run: () => openCommander() },
@@ -2236,6 +2301,7 @@ function actionsMenu() {
     { label: 'Appearance', icon: 'auto', sub: themeItems },
   ];
   if (sk === 'win') return [
+    isM() ? make : null,
     { label: 'Undo', icon: 'restore', sc: 'Ctrl+Z', disabled: !undos.length, run: undo },
     { sep: 1 },
     { label: 'Select all', icon: 'check', sc: 'Ctrl+A', run: selectAll },
@@ -2252,6 +2318,7 @@ function actionsMenu() {
   if (sk === 'ubuntu') return [
     { label: 'New Window', icon: 'external', run: () => window.open(location.href, '_blank') },
     { label: L('newFolder'), icon: 'folderplus', sc: 'Shift+Ctrl+N', disabled: cur.t !== 'folder', run: () => isM() ? newFolderPrompt() : newFolder() },
+    make,
     { sep: 1 },
     { label: 'Undo', icon: 'restore', sc: 'Ctrl+Z', disabled: !undos.length, run: undo },
     { label: 'Select All', icon: 'check', sc: 'Ctrl+A', run: selectAll },
@@ -2266,6 +2333,7 @@ function actionsMenu() {
   ];
   return [
     { label: 'New Folder', icon: 'folderplus', disabled: cur.t !== 'folder', run: () => isM() ? newFolderPrompt() : newFolder() },
+    make,
     keys.length ? { label: 'Get Info', icon: 'info', run: () => keys.forEach(getInfo) } : { label: 'Get Info', icon: 'info', disabled: cur.t !== 'folder', run: () => getInfo(kf(cur.id)) },
     keys.length ? { label: 'Move to Trash', icon: 'trash', run: () => trashItems(keys) } : null,
     { sep: 1 },
@@ -2617,6 +2685,9 @@ function newItems(withFolder) {
     ...NEW_TYPES.map(([e, lw, lo, icn]) => ({ label: w ? lw : lo, icon: icn, sc: '.' + e, disabled: !ok, run: () => isM() ? newFilePrompt(e) : newFile(e) })),
     { sep: 1 },
     { label: w ? 'Other file type…' : 'Other File…', icon: 'plus', disabled: !ok, run: () => newFilePrompt('') },
+    { sep: 1 },
+    { label: w ? 'Web link…' : 'Web Link…', icon: 'link', disabled: !ok, run: newLinkPrompt },
+    { label: w ? 'Add files from this device…' : 'Add Files From This Device…', icon: 'download', disabled: !ok, run: pickFiles },
   ];
 }
 function defaultFileName(ext, parent) {
@@ -2631,15 +2702,17 @@ function newFile(ext, name, parent) {
   parent = parent || (cur.t === 'folder' ? cur.id : null);
   if (!parent) { toast('New files can only be made inside a folder'); return null; }
   ext = String(ext || '').toLowerCase();
-  const nm = name || defaultFileName(ext, parent);
+  const nm = name || defaultFileName(ext, parent), url = V.parseLink(nm);
+  if (url) return newLink(url, nm, parent);
   if (!ext) ext = ((/\.([a-z0-9]{1,10})$/i.exec(nm) || [])[1] || '').toLowerCase();
   snap('New File');
-  const id = 'local-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const id = localId();
   const now = new Date().toISOString();
   const content = (TEMPLATES[ext] || (() => ''))(nm.replace(/\.[^.]+$/, ''));
-  store.files[id] = { name: nm, folder: parent, content, size: new Blob([content]).size, created: now, modified: now };
-  try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { delete store.files[id]; toast('Your browser storage is full. Delete something first.'); return null; }
+  store.files[id] = { name: nm, folder: parent, content, tpl: 1, size: new Blob([content]).size, created: now, modified: now };
+  if (!saveNow()) { delete store.files[id]; undos.pop(); return null; }
   rebuild();
+  if (name) offerLink(id);
   if (!name && !isM() && cur.t === 'folder' && cur.id === parent) {
     sel.clear(); sel.add(kp(id)); focusKey = anchorKey = kp(id);
     render();
@@ -2651,13 +2724,14 @@ function newFile(ext, name, parent) {
 }
 async function newFilePrompt(ext) {
   if (cur.t !== 'folder') { toast('New files can only be made inside a folder'); return; }
-  const v = await macAlert({ title: ext ? `New .${ext} file` : 'New File', text: ext ? '' : 'Any name, any extension: notes.txt, script.py, photo.png…', input: defaultFileName(ext, cur.id), ok: 'Create' });
+  const v = await macAlert({ title: ext ? `New .${ext} file` : 'New File', text: ext ? '' : 'Any name, any extension: notes.txt, script.py… A name that starts with https:// becomes a link.', input: defaultFileName(ext, cur.id), ok: 'Create' });
   if (typeof v === 'string' && v.trim()) newFile(ext, v.trim());
 }
 function downloadItem(it) {
   if (!it || it.kind !== 'page') return;
   const a = document.createElement('a');
   a.href = hrefOf(it);
+  if (a.href === 'about:blank') { toast('This file’s contents are no longer in this browser'); return; }
   a.download = it.local ? nameOf(it) : decodeURIComponent(String(it.file).split('/').pop());
   document.body.append(a); a.click(); a.remove();
 }
@@ -2670,28 +2744,38 @@ function openEditor(id) {
   const ta = $('.ed-ta', el), st = $('.ed-st', el);
   if (ta.dataset.ready) return;
   ta.dataset.ready = 1;
-  ta.value = f.content || '';
-  let t = 0;
-  const save = quiet => {
-    const g = store.files[id]; if (!g) { st.textContent = 'This file was deleted'; return; }
-    if (g.content === ta.value) { if (!quiet) st.textContent = 'Saved'; return; }
-    const prev = g.content;
-    g.content = ta.value; g.size = new Blob([g.content]).size; g.modified = new Date().toISOString();
-    try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { g.content = prev; st.textContent = 'Not saved: browser storage is full'; return; }
+  let t = 0, saved = f.content || '', loaded = !f.blob, chain = Promise.resolve();
+  ta.value = saved; ta.disabled = !loaded;
+  if (f.blob) textOf(db.pages.get(id), Infinity).then(v => { ta.value = saved = v; ta.disabled = false; loaded = true; ta.focus(); ta.setSelectionRange(0, 0); }, () => { st.textContent = 'The contents are no longer in this browser'; });
+  const write = async quiet => {
+    const g = store.files[id], text = ta.value; if (!loaded) return;
+    if (!g) { st.textContent = 'This file was deleted'; return; }
+    if (saved === text) { if (!quiet) st.textContent = 'Saved'; return; }
+    const b = new Blob([text]), old = Object.assign({}, g);
+    // short text sits next to the file name; anything longer goes to the roomier store
+    let ok = false;
+    if (!g.blob && b.size < 6e4) { g.content = text; g.size = b.size; g.modified = new Date().toISOString(); delete g.tpl; ok = saveNow(); if (!ok) Object.assign(g, old); }
+    if (!ok) {
+      try { await V.put(id, b); g.blob = 1; g.size = b.size; g.modified = new Date().toISOString(); delete g.content; delete g.tpl; ok = saveNow(); }
+      catch (e) { ok = false; }
+    }
+    if (!ok) { st.textContent = 'Not saved: browser storage is full'; return; }
+    saved = text;
     const p = db.pages.get(id); if (p) { p.size = g.size; p.modified = g.modified; }
     st.textContent = `Saved ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
     ppKey = undefined; render();
   };
+  const save = quiet => (chain = chain.then(() => write(quiet))); // one write at a time, in order
   st.textContent = `${fmtSize(f.size || 0)} · saved in this browser`;
-  ta.addEventListener('input', () => { st.textContent = 'Edited'; clearTimeout(t); t = setTimeout(() => save(true), 900); });
+  ta.addEventListener('input', () => { st.textContent = 'Edited'; clearTimeout(t); t = setTimeout(() => save(true), 400); });
   ta.addEventListener('keydown', e => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); clearTimeout(t); save(); }
     if (e.key === 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end'); ta.dispatchEvent(new Event('input')); }
     e.stopPropagation();
   });
-  el.addEventListener('click', e => {
+  el.addEventListener('click', async e => {
     const b = e.target.closest('[data-ed]'); if (!b) return;
-    clearTimeout(t); save(true);
+    clearTimeout(t); await save(true);
     const p = db.pages.get(id);
     if (b.dataset.ed === 'run' && p) openItem(p, { mode: 'tab' });
     else if (b.dataset.ed === 'dl' && p) downloadItem(p);
@@ -2700,270 +2784,361 @@ function openEditor(id) {
   setTimeout(() => ta.focus(), 60);
 }
 
-/* ===================================================== NATURE
-   This site speaks HTML only. Open anything else and the planet objects:
-   a random run of natural disasters, drawn on a canvas over the window. */
-const rnd = (a, b) => a + Math.random() * (b - a);
-const easeOut = k => 1 - Math.pow(1 - k, 3);
-const DOOM_TXT = {
-  earthquake: ['Earthquake', 'Magnitude 9.1. The folders were never bolted down.'],
-  flood: ['Flash flood', 'Water levels rising fast. Icons cannot swim.'],
-  tornado: ['Tornado', 'An EF5 is reorganising your files. Not alphabetically.'],
-  wildfire: ['Wildfire', 'Spreading through the window at 80 km/h.'],
-  drought: ['Drought', 'No rain for 400 days. The pixels are cracking.'],
-  meteors: ['Meteor shower', 'Several large rocks, aimed at your desktop.'],
-  blizzard: ['Blizzard', 'Minus 40 degrees. The CSS has frozen solid.'],
-  storm: ['Thunderstorm', 'Lightning strikes twice. Then forty more times.'],
-  volcano: ['Volcanic eruption', 'Lava flows downhill. Your window is downhill.'],
-};
-function crackPaths(n, W, H, len, yMin = 0) {
-  return Array.from({ length: n }, () => {
-    let x = rnd(0, W), y = rnd(yMin, H), a = rnd(0, 6.28); const pts = [[x, y]];
-    for (let j = 0; j < len; j++) { a += rnd(-.8, .8); const d = rnd(14, 36); x += Math.cos(a) * d; y += Math.sin(a) * d * (yMin ? .5 : 1); pts.push([x, y]); }
-    return pts;
+/* ===================================================== FILES FROM OUTSIDE
+   Drop, paste or pick files, folders and links. Bytes go to the vault
+   (IndexedDB), names and folders to localStorage. Nothing is uploaded. */
+const localId = () => 'local-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const isTextual = it => { const f = it.local && store.files[it.id]; if (f && f.sn && f.sn[1]) return false; const t = ftype(it); return !t || ['code', 'text'].includes(t[0]) || extOf(it) === 'svg'; };
+const canEdit = it => !!(it && it.local && store.files[it.id] && !linkOf(it) && it.size < 4e6 && (isHTML(it) || isTextual(it)));
+// pages other people wrote run boxed in while you preview them, away from everything saved here
+const sandboxOf = it => it.local && (store.files[it.id] || {}).from === 'drop' ? ' sandbox="allow-scripts allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads"' : '';
+const usedNames = fid => new Set(children(fid).map(c => nameOf(c).toLowerCase()));
+function freeName(name, taken) {
+  if (!taken.has(name.toLowerCase())) return name;
+  const m = /^(.*?)(\.[a-z0-9]{1,10})?$/i.exec(name); let n = 2;
+  while (taken.has(`${m[1]} ${n}${m[2] || ''}`.toLowerCase())) n++;
+  return `${m[1]} ${n}${m[2] || ''}`;
+}
+function openTab(url) {
+  const w = window.open(url, '_blank');
+  if (w) { try { w.opener = null; } catch (e) {} } else toast('Your browser blocked the new tab', { action: 'Go there', run: () => { location.href = url; } });
+}
+function reveal(ids) {
+  sel.clear(); ids.forEach(id => sel.add(kp(id)));
+  focusKey = anchorKey = ids.length ? kp(ids[0]) : null;
+  ppKey = undefined; render(); renderDock(); renderWidgets();
+  ids.slice(0, 40).forEach((id, i) => { const n = $(`[data-key="${cssq(kp(id))}"]`, F.content); if (n) { n.style.setProperty('--n', i); n.classList.add('landed'); if (!i) n.scrollIntoView({ block: 'nearest' }); } });
+}
+function newLink(url, name, parent) {
+  snap('New Link');
+  const id = localId(), now = new Date().toISOString();
+  store.files[id] = { name: freeName(name, usedNames(parent)), url, folder: parent, size: 0, created: now, modified: now };
+  if (!saveNow()) { delete store.files[id]; undos.pop(); return null; }
+  rebuild(); markDirty();
+  if (cur.t === 'folder' && cur.id === parent) reveal([id]); else render();
+  toast(`Link to ${V.shortName(url)} saved`, { undo: true });
+  return id;
+}
+async function newLinkPrompt() {
+  if (cur.t !== 'folder') { toast('Links can only be made inside a folder'); return; }
+  const fid = cur.id;
+  const v = await macAlert({ title: 'New Web Link', text: 'Paste or type an address. You can also just name any new file https://…', input: 'https://', ok: 'Add' });
+  if (typeof v !== 'string' || !v.trim() || v.trim() === 'https://') return;
+  const url = V.parseLink(v) || V.maybeLink(v);
+  if (!url) { toast(`“${trunc(v.trim())}” is not a web address`); return; }
+  newLink(url, V.shortName(url), fid);
+}
+// "s41r4j.in" may be a website or just a file name: ask, don't guess
+function offerLink(id) {
+  const f = store.files[id], url = f && !f.url && !f.blob && (!f.content || f.tpl) ? V.maybeLink(f.name) : null;
+  if (!url) return;
+  toast(`“${trunc(f.name)}” looks like a website`, { action: 'Make it a link', run: () => {
+    const g = store.files[id]; if (!g) return;
+    snap('Make Link'); g.url = url; g.size = 0; delete g.content; delete g.tpl;
+    rebuild(); persist(); markDirty(); ppKey = undefined; render();
+  } });
+}
+function pickFiles() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.style.display = 'none';
+  const fid = cur.t === 'folder' ? cur.id : ROOT;
+  inp.addEventListener('change', () => { importFiles([...inp.files].map(file => ({ file, path: [] })), fid); inp.remove(); });
+  inp.addEventListener('cancel', () => inp.remove());
+  document.body.append(inp); inp.click();
+}
+let importing = Promise.resolve();
+const importFiles = (list, fid) => (importing = importing.then(() => doImport(list, fid)).catch(e => { console.error(e); toast('Something went wrong while adding those files'); }));
+async function doImport(list, fid) {
+  list = list.filter(x => !/^(\.|__MACOSX$|Thumbs\.db$|desktop\.ini$)/.test(x.file.name) && !x.path.some(p => /^(\.|__MACOSX$)/.test(p)));
+  if (!list.length) { toast('Nothing to add there'); return; }
+  if (!db.folders.has(fid)) fid = ROOT;
+  V.keep();
+  const before = shot('Add Files'), ids = [], shown = [], fails = [], dirs = new Map([['', fid]]), room = await V.room();
+  let free = room ? room.free : Infinity, dup = null, dups = 0, links = 0;
+  const busy = elFrom('<div class="toast solo busy"><i class="spin"></i><span></span></div>');
+  const slow = setTimeout(() => $('#toasts').append(busy), 350);
+  const folderFor = path => {
+    const k = path.join('/'); if (dirs.has(k)) return dirs.get(k);
+    const parent = folderFor(path.slice(0, -1)), name = path[path.length - 1];
+    const ex = children(parent).find(c => c.kind === 'folder' && c.name.toLowerCase() === name.toLowerCase());
+    let id = ex && ex.id;
+    if (!id) { id = uid(name); store.edits.f[id] = { _new: true, id, name, parent }; db.folders.set(id, { kind: 'folder', id, name, parent, tags: [] }); }
+    dirs.set(k, id); return id;
+  };
+  for (const [i, { file, path }] of list.entries()) {
+    $('span', busy).textContent = `Adding ${i + 1} of ${list.length}: ${trunc(file.name, 32)}`;
+    try {
+      if (file.size > free) { fails.push([file.name, 'not enough room in this browser']); continue; }
+      const sn = await V.sniff(file), folder = folderFor(path);
+      const here = children(folder).filter(c => c.local), now = new Date().toISOString();
+      const twin = here.find(c => c.size === file.size && file.size && nameOf(c).toLowerCase() === file.name.toLowerCase() && (store.files[c.id] || {}).blob);
+      const tb = twin && blobOf(twin.id);
+      if (tb && await V.same(tb, file)) { dup = twin.id; dups++; continue; }
+      const url = /\.(url|webloc|desktop)$/i.test(file.name) && !sn.binary ? V.readShortcut(file.name, await file.slice(0, 2e4).text()) : null;
+      const id = localId();
+      const rec = { name: freeName(url ? file.name.replace(/\.[^.]+$/, '') : file.name, usedNames(folder)), folder, created: now, modified: file.lastModified ? new Date(file.lastModified).toISOString() : now, size: url ? 0 : file.size, from: 'drop' };
+      if (url) { rec.url = url; links++; }
+      else {
+        rec.sn = [sn.ext, sn.binary ? 1 : 0]; rec.blob = 1;
+        const t = FTYPES.find(x => x[1].test(localExt(rec)));
+        await V.put(id, new Blob([file], { type: file.type }), await V.thumb(file, t && t[0]));
+        free -= file.size;
+      }
+      store.files[id] = rec; ids.push(id); if (folder === fid) shown.push(id);
+      db.pages.set(id, { kind: 'page', id, local: true, title: rec.name, file: rec.url || rec.name, folder, tags: [], size: rec.size, modified: rec.modified });
+    } catch (e) {
+      const full = e && /quota/i.test(e.name + e.message);
+      fails.push([file.name, full ? 'not enough room in this browser' : e && e.name === 'NotFoundError' ? 'it could not be read' : 'this browser refused to store it']);
+      if (full) free = 0;
+    }
+  }
+  clearTimeout(slow); busy.remove();
+  const ok = !ids.length || saveNow();
+  if (!ok) { // the bytes fitted but the list did not: leave nothing half-done behind
+    ids.forEach(id => delete store.files[id]); store.edits = before.edits; await V.del(ids).catch(() => {});
+    rebuild(); render(); return;
+  }
+  if (ids.length) snap('', before);
+  rebuild(); markDirty();
+  if (cur.t === 'folder' && cur.id === fid) reveal(shown.length ? shown : dup ? [dup] : []); else { render(); renderDock(); renderWidgets(); }
+  const where = trunc((db.folders.get(fid) || {}).name || SITE.name);
+  if (ids.length) toast(`Added ${ids.length === 1 ? `“${trunc(store.files[ids[0]].name)}”` : count(ids.length, links === ids.length ? 'link' : 'item')} to ${where}. ${ids.length === 1 ? 'It stays' : 'They stay'} in this browser.`, { undo: true });
+  if (dups && !ids.length) toast(dups === 1 ? 'You already have that file here' : 'You already have those files here');
+  if (fails.length) toast(fails.length === 1 ? `Couldn’t add “${trunc(fails[0][0])}”: ${fails[0][1]}` : `Couldn’t add ${count(fails.length, 'file')}: ${fails[0][1]}`);
+}
+// dropped folders come as entries that have to be walked
+async function walkEntries(entries) {
+  const out = [];
+  const walk = async (en, path) => {
+    if (!en || out.length >= 1000) return;
+    if (en.isFile) { try { out.push({ file: await new Promise((a, b) => en.file(a, b)), path }); } catch (e) {} return; }
+    const rd = en.createReader(), sub = [...path, en.name];
+    for (;;) { const some = await new Promise((a, b) => rd.readEntries(a, b)).catch(() => []); if (!some.length) break; for (const x of some) await walk(x, sub); }
+  };
+  for (const e of entries) await walk(e, []);
+  if (out.length >= 1000) toast('That is a lot of files: only the first 1,000 were added');
+  return out;
+}
+function bindImport() {
+  let ghost = null, hot = null, own = false, idle = 0;
+  const outside = e => !own && !DOOM && !alertOpen && e.dataTransfer && [...e.dataTransfer.types].some(t => t === 'Files' || t === 'text/uri-list');
+  const targetAt = e => {
+    const el = e.target instanceof Element ? e.target.closest('[data-drop^="folder:"], .it[data-key^="f:"]') : null;
+    if (el) return { el, id: el.dataset.drop ? el.dataset.drop.slice(7) : el.dataset.key.slice(2) };
+    return { el: null, id: cur.t === 'folder' ? cur.id : ROOT };
+  };
+  const done = () => { clearTimeout(idle); if (hot) hot.classList.remove('drop'); hot = null; if (ghost) { const g = ghost; ghost = null; g.classList.add('out'); setTimeout(() => g.remove(), 200); } document.body.classList.remove('filedrag'); };
+  document.addEventListener('dragstart', () => { own = true; });
+  document.addEventListener('dragend', () => { own = false; });
+  document.addEventListener('dragover', e => {
+    if (!outside(e)) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+    clearTimeout(idle); idle = setTimeout(done, 400); // dragover stops the moment the pointer leaves the window
+    const t = targetAt(e), name = trunc((db.folders.get(t.id) || {}).name || SITE.name);
+    if (!ghost) { ghost = elFrom(`<div class="dropz"><div>${ic('download')}<b></b><small>Kept in this browser. Never uploaded.</small></div></div>`); document.body.append(ghost); document.body.classList.add('filedrag'); }
+    const r = F.content.getBoundingClientRect(); Object.assign(ghost.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    $('b', ghost).textContent = `Drop to add to ${name}`; ghost.classList.toggle('into', !!t.el);
+    if (t.el !== hot) { if (hot) hot.classList.remove('drop'); hot = t.el; if (hot) hot.classList.add('drop'); }
+  });
+  document.addEventListener('drop', async e => {
+    if (!outside(e)) return;
+    e.preventDefault();
+    const dt = e.dataTransfer, fid = targetAt(e).id; done();
+    // everything has to be read before the first await: the browser empties the drop afterwards
+    const files = [...dt.files], entries = [...dt.items].filter(i => i.kind === 'file').map(i => i.webkitGetAsEntry ? i.webkitGetAsEntry() : null).filter(Boolean);
+    const uri = (dt.getData('text/uri-list') || '').split(/\r?\n/).filter(l => l && l[0] !== '#'), title = (dt.getData('text/x-moz-url') || '').split('\n')[1];
+    if (files.length || entries.length) { importFiles(entries.length ? await walkEntries(entries) : files.map(file => ({ file, path: [] })), fid); return; }
+    const url = V.parseLink(uri[0]); if (url) newLink(url, (title || '').trim() || V.shortName(url), fid);
+  });
+  document.addEventListener('paste', e => {
+    if (alertOpen || DOOM || CM || (e.target.closest && e.target.closest('input, textarea, [contenteditable="true"]'))) return;
+    const fid = cur.t === 'folder' ? cur.id : ROOT, files = [...e.clipboardData.files], text = e.clipboardData.getData('text/plain').trim();
+    const url = V.parseLink(text);
+    if (files.length) importFiles(files.map(file => ({ file, path: [] })), fid);
+    else if (url) newLink(url, V.shortName(url), fid);
+    else if (/^\s*<(!doctype html|html[\s>])/i.test(text)) importFiles([{ file: new File([text], 'Pasted page.html', { type: 'text/html' }), path: [] }], fid);
+    else return;
+    e.preventDefault();
+  });
+  // another tab changed something: pick it up instead of writing over it later
+  window.addEventListener('storage', e => {
+    if (e.key !== KEY && e.key !== null) return;
+    if (!e.newValue) { savePending = false; clearTimeout(saveTimer); location.reload(); return; }
+    let s = null; try { s = record(JSON.parse(e.newValue)); } catch (er) { return; }
+    const ed = record(s.edits);
+    store.files = record(s.files); store.edits = { f: record(ed.f), p: record(ed.p) }; store.recents = record(s.recents); POS = store.pos = s.pos ? record(s.pos) : clone(M.layout || {});
+    rebuild(); loadVault(true); markDirty();
   });
 }
-function strokePath(c, pts, n, o = 0) { c.beginPath(); pts.slice(0, n).forEach(([x, y], i) => i ? c.lineTo(x + o, y + o) : c.moveTo(x + o, y + o)); c.stroke(); }
-function jolt() { const b = document.body; b.classList.remove('doom-jolt'); void b.offsetWidth; b.classList.add('doom-jolt'); }
-const SCENES = {
-  earthquake: { cls: 'quake',
-    init(S, W, H) { S.cr = crackPaths(7, W, H, 28); S.dust = []; S.next = .4; },
-    draw(c, S, t, dt, W, H) {
-      c.fillStyle = `rgba(40,25,10,${Math.min(.3, t * .15)})`; c.fillRect(0, 0, W, H);
-      const k = Math.min(1, t / 1.6); c.lineCap = c.lineJoin = 'round';
-      for (const pts of S.cr) { const n = Math.max(1, Math.ceil(pts.length * k)); c.lineWidth = 6; c.strokeStyle = 'rgba(12,8,4,.92)'; strokePath(c, pts, n); c.lineWidth = 1.2; c.strokeStyle = 'rgba(255,235,210,.35)'; strokePath(c, pts, n, 3); }
-      if ((S.next -= dt) < 0) { S.next = rnd(.4, .8); jolt(); }
-      for (let i = 0; i < 6; i++) S.dust.push({ x: rnd(0, W), y: -6, v: rnd(80, 260), s: rnd(1, 4) });
-      c.fillStyle = 'rgba(150,125,95,.75)';
-      S.dust = S.dust.filter(d => (d.y += d.v * dt, d.x += rnd(-40, 40) * dt, d.y < H));
-      for (const d of S.dust) c.fillRect(d.x, d.y, d.s, d.s);
-    } },
-  flood: { cls: 'sway',
-    init(S, W) { S.rain = []; S.bub = []; S.fl = Array.from({ length: 7 }, (_, i) => ({ x: rnd(0, W), v: rnd(-40, 40), c: ['#f6c142', '#4f9fe8', '#e95420', '#5df58a', '#ff6b9a'][i % 5], s: rnd(26, 44), r: rnd(-.4, .4) })); },
-    draw(c, S, t, dt, W, H) {
-      for (let i = 0; i < 9; i++) S.rain.push({ x: rnd(0, W * 1.2), y: rnd(-60, 0), v: rnd(900, 1300) });
-      c.strokeStyle = 'rgba(190,215,255,.5)'; c.lineWidth = 1; c.beginPath();
-      S.rain = S.rain.filter(r => (r.y += r.v * dt, r.x -= r.v * .15 * dt, r.y < H));
-      for (const r of S.rain) { c.moveTo(r.x, r.y); c.lineTo(r.x + 4, r.y - 18); } c.stroke();
-      const lvl = H * (1 - (.1 + .62 * easeOut(Math.min(1, t / 2.6))));
-      const wave = (x, k) => lvl + k * 16 + Math.sin(x / (90 - k * 22) + t * (2 + k)) * (12 - k * 3) + Math.sin(x / 37 - t * 3) * 4;
-      for (const f of S.fl) { f.x = (f.x + f.v * dt + W) % W; const y = wave(f.x, 0) - f.s * .35; c.save(); c.translate(f.x, y); c.rotate(f.r + Math.sin(t * 2 + f.x) * .25); c.fillStyle = f.c; c.beginPath(); c.roundRect(-f.s / 2, -f.s * .35, f.s, f.s * .7, 4); c.fill(); c.restore(); }
-      for (let k = 0; k < 3; k++) {
-        c.beginPath(); c.moveTo(0, H);
-        for (let x = 0; x <= W + 20; x += 18) c.lineTo(x, wave(x, k));
-        c.lineTo(W, H); c.closePath();
-        const g = c.createLinearGradient(0, lvl, 0, H); g.addColorStop(0, `rgba(${50 + k * 10},${120 + k * 10},${200 - k * 25},${.5 + k * .12})`); g.addColorStop(1, 'rgba(5,30,70,.94)');
-        c.fillStyle = g; c.fill();
-      }
-      if (Math.random() < .6) S.bub.push({ x: rnd(0, W), y: H, r: rnd(2, 6), v: rnd(40, 130) });
-      c.strokeStyle = 'rgba(220,240,255,.55)';
-      S.bub = S.bub.filter(b => (b.y -= b.v * dt, b.y > lvl + 20));
-      for (const b of S.bub) { c.beginPath(); c.arc(b.x + Math.sin(b.y / 20) * 4, b.y, b.r, 0, 7); c.stroke(); }
-    } },
-  tornado: { cls: 'twist',
-    init(S) { S.deb = Array.from({ length: 110 }, () => ({ h: Math.random(), a: rnd(0, 6.28), s: rnd(4, 12), sp: rnd(2, 5), c: ['#f6c142', '#4f9fe8', '#e95420', '#dddddd', '#88aa66', '#ffffff'][Math.floor(rnd(0, 6))] })); },
-    draw(c, S, t, dt, W, H) {
-      c.fillStyle = `rgba(35,40,45,${Math.min(.6, t * .35)})`; c.fillRect(0, 0, W, H);
-      const cx = W * (.12 + .76 * (t / 2.8)) + Math.sin(t * 3) * 30, sway = k => Math.sin(t * 4 + k * 6) * 28 * k, rad = k => 10 + Math.pow(k, 1.7) * Math.min(W, 1400) * .17;
-      for (let i = 0; i < 46; i++) {
-        const k = i / 46, r = rad(k);
-        c.fillStyle = `rgba(${95 + k * 50},${100 + k * 50},${105 + k * 50},${.09 + .06 * (1 - k)})`;
-        c.beginPath(); c.ellipse(cx + sway(k), H * (1 - k), r, r * .26 + 6, 0, 0, 7); c.fill();
-      }
-      for (const d of S.deb) {
-        d.a += d.sp * dt * 2.2; d.h = (d.h + dt * .1) % 1;
-        const k = d.h, r = rad(k) + 10, x = cx + sway(k) + Math.cos(d.a) * r, y = H * (1 - k) + Math.sin(d.a) * r * .26;
-        c.save(); c.translate(x, y); c.rotate(d.a * 2); c.globalAlpha = Math.sin(d.a) > 0 ? .95 : .5; c.fillStyle = d.c; c.fillRect(-d.s / 2, -d.s * .38, d.s, d.s * .76); c.restore();
-      }
-      c.globalAlpha = 1;
-    } },
-  wildfire: { cls: 'burn',
-    init(S) { S.p = []; S.emb = []; },
-    draw(c, S, t, dt, W, H) {
-      const g = c.createLinearGradient(0, H * .35, 0, H); g.addColorStop(0, 'rgba(255,80,0,0)'); g.addColorStop(1, `rgba(255,90,0,${.4 + .1 * Math.sin(t * 9)})`);
-      c.fillStyle = g; c.fillRect(0, 0, W, H);
-      const n = Math.min(46, 10 + t * 22);
-      for (let i = 0; i < n; i++) S.p.push({ x: rnd(0, W), y: H + 10, vx: rnd(-20, 20), vy: rnd(-300, -120) * (.6 + Math.min(1, t / 2)), l: 0, m: rnd(.7, 1.6), r: rnd(16, 44) });
-      c.globalCompositeOperation = 'lighter';
-      S.p = S.p.filter(p => (p.l += dt) < p.m);
-      for (const p of S.p) {
-        p.x += (p.vx + Math.sin(p.l * 6 + p.x) * 30) * dt; p.y += p.vy * dt;
-        const k = p.l / p.m, r = p.r * (1 - k * .7);
-        c.fillStyle = k < .3 ? `rgba(255,${200 - k * 260},70,.5)` : k < .7 ? `rgba(255,${120 - (k - .3) * 220},20,.36)` : `rgba(120,40,10,${.3 * (1 - k)})`;
-        c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.fill();
-      }
-      if (Math.random() < .7) S.emb.push({ x: rnd(0, W), y: H, vx: rnd(-60, 60), vy: rnd(-420, -200), l: 0 });
-      c.fillStyle = 'rgba(255,200,90,.9)';
-      S.emb = S.emb.filter(e => (e.l += dt) < 2.2 && e.y > 0);
-      for (const e of S.emb) { e.x += (e.vx + Math.sin(e.l * 5) * 50) * dt; e.y += e.vy * dt; c.fillRect(e.x, e.y, 2, 2); }
-      c.globalCompositeOperation = 'source-over';
-    } },
-  drought: { cls: 'dry',
-    init(S, W, H) { S.cr = crackPaths(18, W, H, 14, H * .45); S.tw = -60; S.haze = 0; },
-    draw(c, S, t, dt, W, H) {
-      c.fillStyle = `rgba(200,130,40,${Math.min(.3, t * .16)})`; c.fillRect(0, 0, W, H);
-      const sx = W * .82, sy = H * .16, sr = 60 + Math.sin(t * 2) * 5;
-      const g = c.createRadialGradient(sx, sy, 0, sx, sy, sr * 5); g.addColorStop(0, 'rgba(255,252,220,1)'); g.addColorStop(.16, 'rgba(255,225,130,.95)'); g.addColorStop(1, 'rgba(255,170,60,0)');
-      c.fillStyle = g; c.fillRect(0, 0, W, H);
-      const k = Math.min(1, t / 2); c.strokeStyle = 'rgba(80,45,15,.85)'; c.lineWidth = 3; c.lineCap = c.lineJoin = 'round';
-      for (const pts of S.cr) strokePath(c, pts, Math.max(1, Math.ceil(pts.length * k)));
-      S.tw += 280 * dt;
-      const ty = H - 46 - Math.abs(Math.sin(t * 5)) * 60;
-      c.save(); c.translate(S.tw, ty); c.rotate(t * 8); c.strokeStyle = 'rgba(125,85,35,.95)'; c.lineWidth = 1.6;
-      for (let i = 0; i < 10; i++) { c.beginPath(); c.ellipse(0, 0, 28, 28 * (.45 + .55 * Math.abs(Math.sin(i * 1.7))), i * .63, 0, 6.28); c.stroke(); }
-      c.restore();
-    } },
-  meteors: { cls: 'night',
-    init(S) { S.m = []; S.fx = []; S.st = Array.from({ length: 140 }, () => [Math.random(), Math.random(), rnd(.6, 1.8)]); },
-    draw(c, S, t, dt, W, H) {
-      c.fillStyle = `rgba(5,6,28,${Math.min(.62, t * .45)})`; c.fillRect(0, 0, W, H);
-      c.fillStyle = `rgba(255,255,255,${Math.min(.7, t * .5)})`; for (const [x, y, s] of S.st) c.fillRect(x * W, y * H * .75, s, s);
-      if (Math.random() < .1 + t * .06) S.m.push({ x: rnd(W * .3, W * 1.3), y: -40, vx: rnd(-560, -320), vy: rnd(420, 640), ty: rnd(H * .45, H * .95), r: rnd(4, 9) });
-      S.m = S.m.filter(m => { m.x += m.vx * dt; m.y += m.vy * dt; if (m.y >= m.ty) { S.fx.push({ x: m.x, y: m.y, t: 0, r: m.r }); if (m.r > 6) jolt(); return false; } return true; });
-      c.lineCap = 'round';
-      for (const m of S.m) {
-        const tx = m.x - m.vx * .28, ty = m.y - m.vy * .28, g = c.createLinearGradient(m.x, m.y, tx, ty);
-        g.addColorStop(0, 'rgba(255,245,210,1)'); g.addColorStop(.25, 'rgba(255,140,40,.8)'); g.addColorStop(1, 'rgba(255,80,0,0)');
-        c.strokeStyle = g; c.lineWidth = m.r * 1.7; c.beginPath(); c.moveTo(m.x, m.y); c.lineTo(tx, ty); c.stroke();
-        c.fillStyle = '#fff7e0'; c.beginPath(); c.arc(m.x, m.y, m.r, 0, 7); c.fill();
-      }
-      S.fx = S.fx.filter(f => (f.t += dt) < .9);
-      for (const f of S.fx) { const k = f.t / .9, R = 20 + k * 26 * f.r, g = c.createRadialGradient(f.x, f.y, 0, f.x, f.y, R); g.addColorStop(0, `rgba(255,255,230,${1 - k})`); g.addColorStop(.4, `rgba(255,140,40,${.75 * (1 - k)})`); g.addColorStop(1, 'rgba(255,60,0,0)'); c.fillStyle = g; c.fillRect(f.x - R, f.y - R, R * 2, R * 2); }
-    } },
-  blizzard: { cls: 'frozen',
-    init(S) { S.s = []; },
-    draw(c, S, t, dt, W, H) {
-      for (let i = 0; i < 16; i++) S.s.push({ x: rnd(-W * .4, W), y: rnd(-20, 0), v: rnd(90, 280), r: rnd(1, 4.2), w: rnd(0, 6.28) });
-      const wind = 240 + Math.sin(t * 1.3) * 150;
-      c.fillStyle = '#fff';
-      S.s = S.s.filter(s => (s.y += s.v * dt, s.x += (wind + Math.sin(s.w + t * 3) * 40) * dt, s.y < H && s.x < W + 20));
-      for (const s of S.s) { c.globalAlpha = .45 + s.r / 8; c.beginPath(); c.arc(s.x, s.y, s.r, 0, 7); c.fill(); }
-      c.globalAlpha = 1;
-      const k = Math.min(1, t / 2.4), g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * (.62 - .3 * k), W / 2, H / 2, Math.max(W, H) * .75);
-      g.addColorStop(0, 'rgba(225,242,255,0)'); g.addColorStop(1, `rgba(235,247,255,${.88 * k})`);
-      c.fillStyle = g; c.fillRect(0, 0, W, H);
-    } },
-  storm: { cls: 'dark',
-    init(S) { S.rain = []; S.bolt = null; S.flash = 0; S.cool = .3; },
-    draw(c, S, t, dt, W, H) {
-      c.fillStyle = `rgba(8,10,26,${Math.min(.6, t * .5)})`; c.fillRect(0, 0, W, H);
-      for (let i = 0; i < 18; i++) S.rain.push({ x: rnd(0, W * 1.3), y: rnd(-40, 0), v: rnd(1100, 1500) });
-      c.strokeStyle = 'rgba(170,190,235,.42)'; c.lineWidth = 1; c.beginPath();
-      S.rain = S.rain.filter(r => (r.y += r.v * dt, r.x -= r.v * .3 * dt, r.y < H));
-      for (const r of S.rain) { c.moveTo(r.x, r.y); c.lineTo(r.x + 7, r.y - 22); } c.stroke();
-      if ((S.cool -= dt) < 0 && !S.bolt) {
-        S.cool = rnd(.25, .7);
-        const pts = []; let x = rnd(W * .1, W * .9), y = 0; const end = H * rnd(.6, 1);
-        while (y < end) { pts.push([x, y]); x += rnd(-45, 45); y += rnd(15, 42); }
-        S.bolt = { pts, t: 0 }; S.flash = 1; jolt();
-      }
-      if (S.bolt) {
-        if ((S.bolt.t += dt) > .22) S.bolt = null;
-        else { c.save(); c.shadowColor = '#bcd4ff'; c.shadowBlur = 28; c.strokeStyle = '#f5f9ff'; c.lineWidth = 3.2; c.lineJoin = 'miter'; strokePath(c, S.bolt.pts, S.bolt.pts.length); c.restore(); }
-      }
-      if (S.flash > 0) { c.fillStyle = `rgba(230,240,255,${S.flash * .6})`; c.fillRect(0, 0, W, H); S.flash -= dt * 6; }
-    } },
-  volcano: { cls: 'quake',
-    init(S) { S.l = []; S.ash = []; },
-    draw(c, S, t, dt, W, H) {
-      c.fillStyle = `rgba(70,12,0,${Math.min(.5, t * .3)})`; c.fillRect(0, 0, W, H);
-      const cx = W / 2, top = H * .6, base = Math.min(W * .48, 560);
-      for (let i = 0; i < 3; i++) S.ash.push({ x: cx + rnd(-30, 30), y: top, vx: rnd(-50, 50), vy: rnd(-140, -70), r: rnd(20, 50), l: 0 });
-      S.ash = S.ash.filter(a => (a.l += dt) < 3);
-      for (const a of S.ash) { a.x += a.vx * dt; a.y += a.vy * dt; a.r += 22 * dt; c.fillStyle = `rgba(45,40,40,${.3 * (1 - a.l / 3)})`; c.beginPath(); c.arc(a.x, a.y, a.r, 0, 7); c.fill(); }
-      c.fillStyle = '#2a1712'; c.beginPath(); c.moveTo(cx - base, H); c.lineTo(cx - 60, top); c.lineTo(cx + 60, top); c.lineTo(cx + base, H); c.closePath(); c.fill();
-      const k = Math.min(1, t / 2.2); c.save(); c.strokeStyle = '#ff5a00'; c.lineWidth = 7; c.lineJoin = 'round'; c.shadowColor = '#ff8a00'; c.shadowBlur = 22;
-      for (const s of [-1, 1, -.35, .4]) { c.beginPath(); c.moveTo(cx + s * 30, top); for (let j = 1; j <= Math.ceil(10 * k); j++) c.lineTo(cx + s * (30 + j * base / 11) + Math.sin(j * 1.7 + s * 3) * 14, top + j * (H - top) / 10); c.stroke(); }
-      c.restore();
-      for (let i = 0; i < 11; i++) S.l.push({ x: cx + rnd(-30, 30), y: top, vx: rnd(-280, 280), vy: rnd(-800, -400), r: rnd(3, 8) });
-      c.globalCompositeOperation = 'lighter';
-      S.l = S.l.filter(p => (p.vy += 950 * dt, p.x += p.vx * dt, p.y += p.vy * dt, p.y < H));
-      for (const p of S.l) { c.fillStyle = p.vy < 0 ? 'rgba(255,225,100,.9)' : 'rgba(255,90,0,.85)'; c.beginPath(); c.arc(p.x, p.y, p.r, 0, 7); c.fill(); }
-      c.globalCompositeOperation = 'source-over';
-    } },
-};
+async function loadVault(quiet) {
+  try { await V.load(); } catch (e) { if (!quiet && Object.values(store.files).some(f => f.blob)) toast('This browser is blocking storage, so files you dropped in can’t be shown'); return; }
+  if (!quiet) V.sweep(new Set(Object.keys(store.files)), 6e5).catch(() => {});
+  if (!renaming && !drag && !DOOM) { ppKey = undefined; render(); renderDock(); renderWidgets(); }
+}
+async function fillRoom(s) {
+  const n = $('.room', s); if (!n) return;
+  const own = Object.values(store.files), used = own.reduce((a, f) => a + (f.size || 0), 0), r = await V.room();
+  if (!own.length) { n.textContent = `Nothing yet. Drop files into the window${r ? `; there is room for about ${fmtSize(r.free)}` : ''}. They are never uploaded.`; return; }
+  n.innerHTML = `${count(own.length, 'item')}, ${esc(fmtSize(used))}${r ? `, with about ${esc(fmtSize(r.free))} free` : ''}. Never uploaded. Clearing this browser’s site data deletes them.`;
+}
+
+/* ======================================================= VIEWER
+   Shows anything that is not an HTML page: pictures, PDFs, sound, video,
+   text, tables, archives, and other websites. Used by the pane and Quick Look. */
+function csvRows(t, sep) {
+  const rows = [[]]; let v = '', q = false;
+  for (let i = 0; i < t.length && rows.length <= 200; i++) {
+    const c = t[i];
+    if (q) { if (c === '"' && t[i + 1] === '"') { v += '"'; i++; } else if (c === '"') q = false; else v += c; }
+    else if (c === '"' && !v) q = true;
+    else if (c === sep || c === '\n') { rows[rows.length - 1].push(v.replace(/\r$/, '')); v = ''; if (c === '\n') rows.push([]); }
+    else v += c;
+  }
+  if (v || rows[rows.length - 1].length) rows[rows.length - 1].push(v);
+  return rows.filter(r => r.length > 1 || r[0]);
+}
+function mdHTML(md) {
+  return md.replace(/\r/g, '').split(/(```[\s\S]*?(?:```|$))/).map(part => {
+    if (part.startsWith('```')) return `<pre>${esc(part.replace(/^```[^\n]*\n?/, '').replace(/```$/, ''))}</pre>`;
+    return part.split(/\n{2,}|\n(?=#{1,6} )/).map(b => {
+      b = b.trim(); if (!b) return '';
+      const h = /^(#{1,6})\s+([^\n]+)\n?([\s\S]*)$/.exec(b);
+      if (h) return `<h${h[1].length}>${mdInline(h[2])}</h${h[1].length}>${h[3] ? `<p>${mdInline(h[3])}</p>` : ''}`;
+      const ls = b.split('\n');
+      if (/^([-*_])\1{2,}$/.test(b)) return '<hr>';
+      if (ls.every(l => /^\s*[-*+]\s+/.test(l))) return `<ul>${ls.map(l => `<li>${mdInline(l.replace(/^\s*[-*+]\s+/, ''))}</li>`).join('')}</ul>`;
+      if (ls.every(l => /^\s*\d+[.)]\s+/.test(l))) return `<ol>${ls.map(l => `<li>${mdInline(l.replace(/^\s*\d+[.)]\s+/, ''))}</li>`).join('')}</ol>`;
+      if (ls.every(l => /^>/.test(l))) return `<blockquote>${mdInline(ls.map(l => l.replace(/^>\s?/, '')).join(' '))}</blockquote>`;
+      return `<p>${mdInline(ls.join(' '))}</p>`;
+    }).join('');
+  }).join('');
+}
+const viewNote = (it, title, sub) => `<div class="vw-none">${pageIcon(it, 96, { noThumb: true })}<b>${esc(title)}</b><span>${esc(sub)}</span></div>`;
+async function mountView(box, it, big) {
+  if (!box) return;
+  const tok = box._tok = {}, alive = () => box._tok === tok && box.isConnected;
+  if (linkOf(it)) { mountLink(box, it, alive); return; }
+  const e = extOf(it), t = ftype(it), kind = t ? t[0] : '', href = hrefOf(it);
+  box.className = box.className.replace(/ ?vw-\w+/g, '') + ' vw-on';
+  if (href === 'about:blank') { box.innerHTML = viewNote(it, 'Nothing to show', 'The contents are no longer in this browser.'); return; }
+  if (!it.size && it.local) { box.innerHTML = viewNote(it, 'This file is empty', canEdit(it) ? 'Choose Edit to write something in it.' : 'Drop a real one in to see it here.'); return; }
+  const fail = () => { if (alive()) box.innerHTML = viewNote(it, `No preview for ${e ? '.' + e : 'this kind of'} files`, 'This browser can’t show it. Download it to open it in another app.'); };
+  if (kind === 'image') {
+    const im = elFrom(`<img class="vw-img" alt="${esc(nameOf(it))}" draggable="false">`);
+    im.onerror = fail; im.src = href; box.replaceChildren(im);
+    if (big) im.onclick = ev => { // click to see real pixels, centred where you clicked
+      const r = im.getBoundingClientRect(), fx = (ev.clientX - r.left) / r.width, fy = (ev.clientY - r.top) / r.height, on = box.classList.toggle('vw-full');
+      if (on) { box.scrollLeft = im.offsetWidth * fx - box.clientWidth / 2; box.scrollTop = im.offsetHeight * fy - box.clientHeight / 2; }
+    };
+  } else if (kind === 'video' || kind === 'audio') {
+    const m = elFrom(kind === 'video' ? '<video class="vw-vid" controls playsinline preload="metadata"></video>' : '<audio controls preload="metadata"></audio>');
+    m.onerror = fail; m.src = href;
+    if (kind === 'video') box.replaceChildren(m); else { const w = elFrom(`<div class="vw-none">${pageIcon(it, 96)}<b>${esc(nameOf(it))}</b></div>`); w.append(m); box.replaceChildren(w); }
+  } else if (kind === 'pdf') {
+    if (navigator.pdfViewerEnabled === false || isM()) { box.innerHTML = viewNote(it, 'PDF', 'This browser opens PDFs in its own viewer.') ; const a = elFrom(`<a class="btn pri" target="_blank" rel="noopener" href="${esc(href)}">${ic('external')} Open PDF</a>`); $('.vw-none', box).append(a); return; }
+    box.innerHTML = `<iframe title="${esc(nameOf(it))}" src="${esc(href)}#view=FitH${big ? '' : '&navpanes=0&toolbar=0'}"></iframe>`;
+  } else if (e === 'zip' && it.local) {
+    const L = await V.zipList(blobOf(it.id)).catch(() => null); if (!alive()) return;
+    if (!L) { fail(); return; }
+    const fs = L.filter(x => !x.name.endsWith('/'));
+    box.innerHTML = `<div class="vw-zip"><h4>${count(fs.length, 'file')} inside</h4>${fs.slice(0, 500).map(x => `<div><span>${esc(x.name)}</span><small>${esc(fmtSize(x.size))}</small></div>`).join('')}${fs.length > 500 ? `<p>…and ${fs.length - 500} more</p>` : ''}</div>`;
+  } else if (kind === 'archive' || (it.local && !isTextual(it))) fail();
+  else {
+    const MAX = 3e5; let s;
+    try { s = await textOf(it, MAX); } catch (er) { fail(); return; }
+    if (!alive()) return;
+    if (s.includes('\0')) { fail(); return; }
+    const more = it.size > MAX ? `<p class="vw-more">Showing the first ${fmtSize(MAX)} of ${fmtSize(it.size)}.</p>` : '';
+    if (e === 'md' || e === 'markdown') box.innerHTML = `<div class="vw-md">${mdHTML(s)}${more}</div>`;
+    else if (e === 'csv' || e === 'tsv') { const rows = csvRows(s, e === 'tsv' ? '\t' : (s.split('\n')[0].split(';').length > s.split('\n')[0].split(',').length ? ';' : ',')); box.innerHTML = `<div class="vw-tab"><table>${rows.slice(0, 200).map((r, i) => `<tr>${r.map(c => i ? `<td>${esc(c)}</td>` : `<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table>${rows.length > 200 || more ? '<p class="vw-more">Showing the first 200 rows.</p>' : ''}</div>`; }
+    else { if (e === 'json' && !more) { try { s = JSON.stringify(JSON.parse(s), null, 2); } catch (er) {} } box.innerHTML = `<pre class="vw-txt">${esc(s)}</pre>${more}`; }
+  }
+}
+function mountLink(box, it, alive) {
+  const url = linkOf(it), v = V.linkView(url), host = new URL(url).hostname.replace(/^www\./, '');
+  box.className = box.className.replace(/ ?vw-\w+/g, '') + ' vw-on vw-site';
+  const card = (title, desc, facts) => `<div class="vw-link">${pageIcon(it, 84)}<b>${esc(title || host)}</b>${facts ? `<small>${esc(facts)}</small>` : ''}<span>${esc(desc || '')}</span><a class="btn pri" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${ic('external')} Visit ${esc(trunc(host, 30))}</a></div>`;
+  if (v.blocked) {
+    const why = `${host} doesn’t allow itself to be shown inside other pages.`;
+    box.innerHTML = card(host, why);
+    V.linkMeta(url).then(m => { if (m && m.title && alive()) box.innerHTML = card(m.title, m.desc || why, m.facts); });
+    return;
+  }
+  // The browser won't say when a site refuses to be framed, so the way out is always on screen.
+  box.innerHTML = `<iframe title="${esc(host)}" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation" allow="fullscreen; autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    <div class="ql-load"><div><div class="spin"></div>Loading ${esc(host)}…</div></div>
+    <div class="vw-bar"><span>${esc(host)}</span><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Blank or refused? Open it in a tab ${ic('external')}</a></div>`;
+  const f = $('iframe', box), l = $('.ql-load', box), ok = () => l.classList.add('done');
+  f.addEventListener('load', ok); setTimeout(ok, 9000);
+  f.src = v.src;
+  V.linkMeta(url).then(m => { if (m && m.title && alive()) { const s = $('.vw-bar span', box); s.textContent = m.title; s.title = m.desc || ''; } });
+}
+
+/* ===================================================== NATURE
+   This site speaks HTML only. Open anything else and the planet objects:
+   one natural disaster (assets/nature.js), and then you get your file. */
 let DOOM = null;
 const doomClear = () => document.body.classList.remove(...[...document.body.classList].filter(x => x.startsWith('doom-x-')));
+// a shuffled bag: every disaster gets its turn before any comes back
+function nextDisaster() {
+  let bag = Array.isArray(store.bag) ? store.bag.filter(n => NATURE.names.includes(n)) : [];
+  if (!bag.length) {
+    bag = NATURE.names.slice();
+    for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
+    if (bag[bag.length - 1] === store.lastDoom) bag.reverse();
+  }
+  const n = bag.pop(); store.bag = bag; store.lastDoom = n; persist();
+  return n;
+}
 function doom(it) {
   if (DOOM || !it) return;
-  closeMenus();
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const seq = reduce ? [] : Object.keys(SCENES).sort(() => Math.random() - .5).slice(0, 4);
-  const el = elFrom(`<div class="doom" role="alertdialog" aria-label="This is not an HTML file"><canvas></canvas>
-    <div class="doom-alert"><div class="doom-hd">${ic('alert')}<span>Emergency alert</span><em></em></div><b></b><p></p><i class="doom-bar"><i></i></i></div>
+  closeMenus(); closeQL(true);
+  if (!prefs.disasters || !NATURE || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { showQL(keyOf(it)); return; }
+  if (renaming) commitRename();
+  const name = nextDisaster(), [title, sub] = NATURE.text[name];
+  const el = elFrom(`<div class="doom" role="alertdialog" aria-label="${esc(title)}: this is not an HTML file"><div class="doom-sky"></div>
+    <div class="doom-alert pop"><div class="doom-hd">${ic('alert')}<span>Emergency alert</span></div><b>${esc(title)}</b><p>${esc(sub)}</p><i class="doom-bar"><i style="animation-duration:${NATURE.act}s"></i></i></div>
     <button class="doom-skip">Skip ›</button></div>`);
   document.body.append(el);
-  const cv = $('canvas', el), c = cv.getContext('2d');
-  const D = DOOM = { el, it, seq, i: -1, done: false, raf: 0 };
-  D.fit = () => { const r = Math.min(2, window.devicePixelRatio || 1); cv.width = innerWidth * r; cv.height = innerHeight * r; c.setTransform(r, 0, 0, r, 0, 0); };
-  D.fit(); window.addEventListener('resize', D.fit);
+  const D = DOOM = { el, it, title };
   D.key = e => {
     if (DOOM !== D) return;
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); D.done ? doomClose() : doomEnd(); return; }
-    if (el.contains(e.target)) return;
+    if (e.key === 'Escape' || ((e.key === 'Enter' || e.key === ' ') && !e.repeat)) { e.preventDefault(); e.stopPropagation(); D.run && D.run.skip(); return; }
     if (e.key !== 'Tab') { e.preventDefault(); e.stopPropagation(); }
   };
   window.addEventListener('keydown', D.key, true);
-  $('.doom-skip', el).onclick = () => doomEnd();
+  $('.doom-skip', el).onclick = () => D.run && D.run.skip();
   requestAnimationFrame(() => el.classList.add('in'));
-  document.body.classList.add('doom-on');
-  const SCENE = 2.9;
-  let S = {}, t0 = 0, last = 0;
-  const next = () => {
-    D.i++; doomClear();
-    if (D.i >= seq.length) { doomEnd(); return false; }
-    const name = seq[D.i], sc = SCENES[name];
-    S = {}; sc.init(S, innerWidth, innerHeight);
-    document.body.classList.add('doom-x-' + sc.cls);
-    $('.doom-alert b', el).textContent = DOOM_TXT[name][0];
-    $('.doom-alert p', el).textContent = DOOM_TXT[name][1];
-    $('.doom-hd em', el).textContent = `${D.i + 1} of ${seq.length}`;
-    const a = $('.doom-alert', el); a.classList.remove('pop'); void a.offsetWidth; a.classList.add('pop');
-    t0 = last = performance.now();
-    return true;
-  };
-  const frame = now => {
-    if (DOOM !== D || D.done) return;
-    const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
-    let t = (now - t0) / 1000;
-    if (t > SCENE) { if (!next()) return; t = 0; }
-    c.clearRect(0, 0, innerWidth, innerHeight);
-    SCENES[seq[D.i]].draw(c, S, t, dt, innerWidth, innerHeight);
-    $('.doom-bar i', el).style.width = ((D.i + Math.min(1, t / SCENE)) / seq.length * 100) + '%';
-    D.raf = requestAnimationFrame(frame);
-  };
-  if (next()) D.raf = requestAnimationFrame(frame);
+  document.body.classList.add('doom-on', 'doom-x-' + NATURE.cls(name));
+  const go = () => { if (DOOM === D) D.run = NATURE.play({ name, canvasHost: $('.doom-sky', el), win: F.win, onEnd: doomEnd,
+    onHeal: n => { // the storm is over: HTML puts the page back together, piece by piece
+      doomClear(); const a = $('.doom-alert', el); el.classList.add('heal');
+      a.innerHTML = `<div class="doom-hd">${ic('code')}<span>All clear</span><em>0 / ${n}</em></div><b>Rebuilding from HTML</b><p>Every element remembers where it belongs.</p><i class="doom-bar"><i></i></i>`;
+      a.classList.remove('pop'); void a.offsetWidth; a.classList.add('pop');
+    },
+    onDock: (i, n) => { $('.doom-hd em', el).textContent = `${i} / ${n}`; $('.doom-bar i', el).style.transform = `scaleX(${i / n})`; if (i === n) $('.doom-alert b', el).textContent = 'Good as new'; } }); };
+  const st = $('.pp-stage', F.win); // a fresh selection is still loading its preview: let it, so the real thing gets thrown around
+  if (st && !st.children.length) setTimeout(go, 280); else go();
 }
 function doomEnd() {
-  const D = DOOM; if (!D || D.done) return;
-  D.done = true; cancelAnimationFrame(D.raf); doomClear();
-  const it = D.it, e = extOf(it), n = Math.min(D.seq.length, D.i + 1);
-  const canEdit = it.local && store.files[it.id], canDl = it.local || !/^https?:/i.test(it.file);
-  $('.doom-alert', D.el).remove(); $('.doom-skip', D.el).remove();
-  D.el.classList.add('end');
-  const card = elFrom(`<div class="doom-card">
-    <div class="doom-ic">${pageIcon(it, 84, { noThumb: true })}</div>
-    <h2>That wasn’t HTML.</h2>
-    <p><b>${esc(nameOf(it))}</b> is ${e ? `a .${esc(e)}` : 'a mystery'} file. ${esc(SITE.name)} is a tribute to HTML and speaks nothing else, so the planet objected.</p>
-    <small>${D.seq.length ? `Damage report: ${count(n, 'natural disaster')} · 0 HTML files harmed` : 'Reduced motion is on, so nature held back. This time.'}</small>
-    <div class="btns">${canEdit ? `<button class="btn" data-d="edit">${ic('pencil')} Open as text</button>` : ''}${canDl ? `<button class="btn" data-d="dl">${ic('download')} Download anyway</button>` : ''}${D.seq.length ? `<button class="btn" data-d="again">${ic('reload')} Again</button>` : ''}<button class="btn pri" data-d="close">Back to safety</button></div></div>`);
-  D.el.append(card);
-  card.addEventListener('click', ev => {
-    const b = ev.target.closest('[data-d]'); if (!b) return;
-    const a = b.dataset.d;
-    doomClose();
-    if (a === 'edit') openEditor(it.id);
-    else if (a === 'dl') downloadItem(it);
-    else if (a === 'again') setTimeout(() => doom(it), 320);
-  });
-  setTimeout(() => { const b = $('[data-d="close"]', card); if (b) b.focus(); }, 50);
-}
-function doomClose() {
   const D = DOOM; if (!D) return;
-  DOOM = null; cancelAnimationFrame(D.raf); doomClear();
-  document.body.classList.remove('doom-on', 'doom-jolt');
-  window.removeEventListener('resize', D.fit); window.removeEventListener('keydown', D.key, true);
-  D.el.classList.add('out'); setTimeout(() => D.el.remove(), 320);
+  DOOM = null; D.run && D.run.stop(); doomClear();
+  document.body.classList.remove('doom-on');
+  window.removeEventListener('keydown', D.key, true);
+  D.el.classList.add('out'); setTimeout(() => D.el.remove(), 420);
+  const k = keyOf(D.it);
+  if (byKey(k)) showQL(k, D.title);
+}
+
+/* ================================================== KEYBOARD SHORTCUTS */
+function openShortcuts() {
+  const sk = skin(), row = (l, k) => `<div><span>${esc(l)}</span><kbd>${esc(scText(k))}</kbd></div>`;
+  const views = sk === 'win' ? [['Change view', '⌘⇧1 … 8']] : sk === 'ubuntu' ? [['Grid or list', '⌘1 / 2']] : [['Icons, List, Columns, Gallery', '1 2 3 4']];
+  const G = [
+    ['Files', [['Open', sk === 'mac' ? '⌘O' : 'Enter'], [L('ql'), 'Space'], [L('rename').replace('…', ''), 'F2'], [L('info'), '⌘I'], [L('del'), '⌘⌫'], ['New folder', '⌥⌘N'], ['Paste a file or link', '⌘V'], ['Undo', '⌘Z'], ['Select all', '⌘A']]],
+    ['Getting around', [['Back', sk === 'mac' ? '⌘[' : 'Alt+←'], ['Forward', sk === 'mac' ? '⌘]' : 'Alt+→'], ['Enclosing folder', '⌘↑'], ['Search', '⌘F'], ['Search (one key)', '/'], ['Refresh', 'F5']]],
+    ['Window', [...views, ['Commander', '⌘K'], ['Terminal', '⌃`'], ['Preview pane', sk === 'mac' ? '⇧⌘P' : 'Alt+P'], [L('settings'), '⌘,'], ['This list', '?']]],
+  ];
+  openPanel({ id: 'keys', title: 'Keyboard Shortcuts', w: 560, h: 480, minW: 320, minH: 260, body: `<div class="keys">${G.map(([t, rows]) => `<h4>${t}</h4>${rows.map(r => row(...r)).join('')}`).join('')}</div>` });
 }
 
 /* ====================================================== WINDOW CONTROLS */
@@ -3153,7 +3328,7 @@ function reconcile(tree) {
   const files = tree.filter(([p, t]) => t === 'blob' && !hiddenSeg(p));
   if (!files.length && !dirs.length) return;
   const sig = a => JSON.stringify(a.slice().sort());
-  if (sig(dirs) === sig(M.folders.map(f => f.id)) && sig(files.map(f => f[0])) === sig(M.pages.map(p => p.file))) return;
+  if (sig(dirs) === sig(M.folders.map(f => f.id)) && sig(files.map(f => f[0])) === sig(M.pages.filter(p => !/^https?:/i.test(p.file)).map(p => p.file))) return;
   const keyName = n => { const m = ORD_RE.exec(n); return [m ? 0 : 1, m ? +m[1] : 0, n.toLowerCase()]; };
   const cmpK = (a, b) => { const A = keyName(a.split('/').pop()), B = keyName(b.split('/').pop()); return A[0] - B[0] || A[1] - B[1] || (A[2] < B[2] ? -1 : A[2] > B[2] ? 1 : 0); };
   const oldF = new Map(M.folders.map((f, i) => [f.id, [f, i]]));
@@ -3174,7 +3349,7 @@ function reconcile(tree) {
     if (parts.length > 1) pg.folder = parts.slice(0, -1).join('/'); else delete pg.folder;
     return pg;
   });
-  M.folders = folders; M.pages = pages;
+  M.folders = folders; M.pages = pages.concat(M.pages.filter(p => /^https?:/i.test(p.file))); // links have no file in the repository
   mFolderIdx.clear(); M.folders.forEach((f, i) => mFolderIdx.set(f.id, i));
   mPageById.clear(); M.pages.forEach((p, i) => mPageById.set(p.id || p.file, { p, i }));
   rebuild();
@@ -3261,12 +3436,11 @@ document.addEventListener('keydown', e => {
 
 /* ============================================================ QUICK LOOK */
 let ql = null;
-function showQL(k) {
+function showQL(k, after) {
   if (!k) return;
   closeQL(true);
   const it = byKey(k); if (!it) return;
-  if (it.kind === 'page' && !isHTML(it)) { doom(it); return; }
-  const wrap = elFrom(`<div class="ql-wrap"><div class="ql" role="dialog" aria-label="Quick Look"><div class="ql-hd"><button class="tbtn" data-q="close" title="Close (Space)">${ic('x')}</button><button class="tbtn" data-q="full" title="Fill the window">${ic('expand')}</button><div class="ttl"><span></span></div><button class="tbtn" data-q="prev" title="Previous (←)">${ic('back')}</button><button class="tbtn" data-q="next" title="Next (→)">${ic('fwd')}</button><button class="btn" data-q="open">${ic('external')} Open</button></div><div class="ql-bd"></div></div></div>`);
+  const wrap = elFrom(`<div class="ql-wrap"><div class="ql" role="dialog" aria-label="Quick Look"><div class="ql-hd"><button class="tbtn" data-q="close" title="Close (Space)">${ic('x')}</button><button class="tbtn" data-q="full" title="Fill the window">${ic('expand')}</button><div class="ttl"><span></span></div><button class="tbtn" data-q="prev" title="Previous (←)">${ic('back')}</button><button class="tbtn" data-q="next" title="Next (→)">${ic('fwd')}</button><span class="ql-x"></span></div><div class="ql-bd"></div></div></div>`);
   document.body.append(wrap);
   const q = wrap.firstElementChild;
   const src = $(`[data-key="${cssq(k)}"] .ic, [data-key="${cssq(k)}"] .sic`, F.content);
@@ -3276,7 +3450,7 @@ function showQL(k) {
     q.style.setProperty('--qy', (r.top + r.height / 2 - b.top) + 'px');
   }
   ql = { k, wrap };
-  fillQL(it);
+  fillQL(it, after);
   wrap.addEventListener('click', e => {
     const b = e.target.closest('[data-q]'); if (!b || !ql) return;
     const a = b.dataset.q;
@@ -3284,17 +3458,27 @@ function showQL(k) {
     else if (a === 'full') q.classList.toggle('full');
     else if (a === 'prev') qlStep(-1);
     else if (a === 'next') qlStep(1);
+    else if (a === 'dl') downloadItem(byKey(ql.k));
+    else if (a === 'edit') { const x = byKey(ql.k); closeQL(); openEditor(x.id); }
+    else if (a === 'again') { const x = byKey(ql.k); closeQL(true); doom(x); }
     else if (a === 'open') { const x = byKey(ql.k); closeQL(); openItem(x, { mode: 'tab' }); }
   });
 }
-function fillQL(it) {
-  const q = ql.wrap.firstElementChild;
-  $('.ttl span', q).innerHTML = `${esc(nameOf(it))} <small>· ${esc(it.kind === 'folder' ? count(children(it.id).length, 'item') : fmtSize(it.size))}</small>`;
+function fillQL(it, after) {
+  const q = ql.wrap.firstElementChild, page = it.kind === 'page', link = linkOf(it), file = page && !link && !isHTML(it);
+  $('.ql-x', q).innerHTML = file ? `${canEdit(it) ? `<button class="btn" data-q="edit">${ic('pencil')} Edit</button>` : ''}<button class="btn" data-q="dl">${ic('download')} Download</button>` : `<button class="btn" data-q="open">${ic('external')} ${link ? 'Visit' : 'Open'}</button>`;
+  const old = $('.ql-ft', q); if (old) old.remove();
+  if (after) q.append(elFrom(`<div class="ql-ft">${ic('alert')}<span>That wasn’t HTML, so nature sent ${/^[aeiou]/i.test(after) ? 'an' : 'a'} <b>${esc(after.toLowerCase())}</b>. 0 HTML files harmed.</span><button class="btn" data-q="again">${ic('reload')} Again</button></div>`));
+  $('.ttl span', q).innerHTML = `${esc(nameOf(it))} <small>· ${esc(it.kind === 'folder' ? count(children(it.id).length, 'item') : link ? new URL(link).hostname : fmtSize(it.size))}</small>`;
   const bd = $('.ql-bd', q);
   if (it.kind === 'folder') {
     bd.innerHTML = `<div class="ql-folder">${folderIcon(it, 160)}<h3 style="margin:0">${esc(it.name)}</h3><span style="color:var(--text-2)">${count(children(it.id).length, 'item')}</span><button class="btn pri" data-q="open">Open</button></div>`;
+  } else if (!isHTML(it)) {
+    bd.innerHTML = '<div class="ql-view"></div>';
+    mountView(bd.firstElementChild, it, true);
+    touchRecent(it.id);
   } else {
-    bd.innerHTML = `<div class="ql-load"><div><div class="spin"></div>Loading ${esc(fmtSize(it.size))}…</div></div><iframe title="${esc(nameOf(it))}" src="${esc(hrefOf(it))}" allow="fullscreen; autoplay; clipboard-write; gamepad; accelerometer; gyroscope" allowfullscreen></iframe>`;
+    bd.innerHTML = `<div class="ql-load"><div><div class="spin"></div>Loading ${esc(fmtSize(it.size))}…</div></div><iframe title="${esc(nameOf(it))}" src="${esc(hrefOf(it))}" allow="fullscreen; autoplay; clipboard-write; gamepad; accelerometer; gyroscope" allowfullscreen${sandboxOf(it)}></iframe>`;
     const f = $('iframe', bd), l = $('.ql-load', bd);
     f.addEventListener('load', () => l.classList.add('done'));
     touchRecent(it.id);
@@ -3341,6 +3525,8 @@ function commands() {
     { label: 'New Folder', icon: 'folderplus', sc: '⌥⌘N', when: () => cur.t === 'folder', run: () => { showFinder(); isM() ? newFolderPrompt() : newFolder(); } },
     ...NEW_TYPES.map(([e, , lo, icn]) => ({ label: `New ${lo} (.${e})`, icon: icn, kw: 'file create make document ' + e, when: () => cur.t === 'folder', run: () => { showFinder(); isM() ? newFilePrompt(e) : newFile(e); } })),
     { label: 'New File of Any Type…', icon: 'plus', kw: 'file create make other extension', when: () => cur.t === 'folder', run: () => { showFinder(); newFilePrompt(''); } },
+    { label: 'New Web Link…', icon: 'link', kw: 'url website bookmark add https', when: () => cur.t === 'folder', run: () => { showFinder(); newLinkPrompt(); } },
+    { label: 'Add Files From This Device…', icon: 'download', kw: 'upload import pdf image drop open', when: () => cur.t === 'folder', suggest: 1, run: () => { showFinder(); pickFiles(); } },
     { label: 'Random Page', icon: 'shuffle', kw: 'lucky surprise me', suggest: 1, run: randomPage },
     { label: 'Open Terminal', icon: 'terminal', sc: '⌃`', kw: 'shell console zsh', suggest: 1, run: openTerminal },
     ...viewItems().filter(x => x && x.label && !x.sub && x.run && x.label !== 'Preview pane' && x.label !== 'Navigation pane' && x.label !== 'Status bar').map(x => ({ label: `View: ${x.label.replace(/^as /, '')}`, icon: x.icon, kw: 'layout view', run: () => { showFinder(); x.run(); } })),
@@ -3395,7 +3581,10 @@ function cmdrRows(q) {
   const P = rank(livePages(), p => [[nameOf(p), 1.1], [p.file, .7], [(p.tags || []).map(tagName).join(' '), .6], [pathName(p.folder), .5], [p.description || '', .35]]);
   const Fo = rank(liveFolders(), f => [[f.name, 1.05], [pathName(f.id), .5]]);
   const top = [P[0] && [P[0][0], pageRow(P[0][1]), 'p'], Fo[0] && [Fo[0][0], folderRow(Fo[0][1]), 'f'], C[0] && [C[0][0] * .9, cmdRow(C[0][1]), 'c']].filter(Boolean).sort((a, b) => b[0] - a[0])[0];
-  const groups = [];
+  const groups = [], url = V.parseLink(s) || V.maybeLink(s);
+  if (url) groups.push(['Web address', [
+    cur.t === 'folder' ? cmdRow({ icon: 'link', label: `Save ${V.shortName(url)} here as a link`, run: () => { showFinder(); newLink(url, V.shortName(url), cur.id); } }) : null,
+    cmdRow({ icon: 'external', label: `Open ${V.shortName(url)}`, run: () => openTab(url) })].filter(Boolean)]);
   if (top) groups.push(['Top Hit', [top[1]]]);
   const skip = t => top && top[2] === t ? 1 : 0;
   if (P.length > skip('p')) groups.push(['Pages', P.slice(skip('p'), 8).map(r => pageRow(r[1]))]);
@@ -3543,7 +3732,7 @@ function tRun(line) {
     case 'help': tPrint([
       '<span class="t-acc">Navigate</span>   ls [-l] [dir]   cd &lt;dir&gt;   pwd   tree   find &lt;words&gt;',
       '<span class="t-acc">Pages</span>      open &lt;page|dir|.&gt;   info &lt;item&gt;   random   recent',
-      '<span class="t-acc">Organise</span>   mkdir &lt;name&gt;   rm &lt;item&gt; (to Trash)   tag &lt;colour&gt; &lt;item&gt;',
+      '<span class="t-acc">Organise</span>   mkdir &lt;name&gt;   touch &lt;file or https://link&gt;   rm &lt;item&gt; (to Trash)   tag &lt;colour&gt; &lt;item&gt;',
       '<span class="t-acc">Look</span>       theme light|dark|auto   accent &lt;colour&gt;   wallpaper &lt;name&gt;   view icons|list|columns|gallery',
       '<span class="t-acc">Other</span>      neofetch   echo   date   whoami   history   clear   export   exit',
       '<span class="t-dim">Tab completes names. ↑/↓ walk history. Click a page name to open it.</span>'].join('\n')); break;
@@ -3580,6 +3769,7 @@ function tRun(line) {
       tPrint(rows.map(([a, b]) => `<span class="t-acc">${a.padEnd(9)}</span>${esc(b)}`).join('\n')); break;
     }
     case 'mkdir': { if (!rest) return err('usage: mkdir <name>'); newFolder(T.cwd, rest); render(); tPrint(`<span class="t-ok">created</span> ${esc(rest)}/`); break; }
+    case 'touch': { if (!rest) return err('usage: touch <name>'); if (newFile('', rest, T.cwd)) tPrint(`<span class="t-ok">created</span> ${esc(rest)}`); break; }
     case 'rm': case 'trash': { const f = tResolve(rest); if (!f || f.id === ROOT) return err(`${rest}: not found`); trashItems([keyOf(f)]); tPrint(`<span class="t-dim">moved to Trash:</span> ${esc(nameOf(f))}`); break; }
     case 'tag': {
       const [colour, ...what] = args; const f = tResolve(what.join(' '));
@@ -3693,7 +3883,7 @@ function openSettings() {
     else if (k === 'skin') setSkin(v);
     else if (k === 'open') { prefs.openIn = v; persist(); }
     else if (k === 'tog') { prefs[v] = !prefs[v]; persist(); render(); }
-    else if (k === 'act') ({ export: exportFile, copy: () => copyText(manifestText(), 'manifest.js copied to the clipboard'), reset: resetLocal, all: resetAll, notes: openNotes, about: openAbout, keys: openShortcuts, recents: () => { store.recents = {}; persist(); renderDock(); renderWidgets(); render(); toast('Recents cleared'); } })[v]();
+    else if (k === 'act') ({ export: exportFile, copy: () => copyText(manifestText(), 'manifest.js copied to the clipboard'), reset: resetLocal, all: resetAll, files: pickFiles, notes: openNotes, about: openAbout, keys: openShortcuts, recents: () => { store.recents = {}; persist(); renderDock(); renderWidgets(); render(); toast('Recents cleared'); } })[v]();
     fillSettings(el);
   });
   el.addEventListener('input', e => {
@@ -3729,7 +3919,8 @@ function fillSettings(el) {
         row('Open pages in', sk === 'win' ? 'What happens when you open a page' : '', seg('open', [['tab', sk === 'mac' ? 'New Tab' : 'New tab'], ['same', sk === 'mac' ? 'Same Tab' : 'Same tab'], ['ql', L('ql')]], prefs.openIn), 'external') +
         row('Icon size', '', `<input type="range" min="32" max="128" step="8" value="${prefs.iconSize}" data-s="size" aria-label="Icon size">`, 'grid') +
         row(sk === 'win' ? 'Show preview pane' : 'Show live preview', 'Try a page right inside the window', sw('preview'), 'pane') +
-        row(sk === 'win' ? 'Keep folders on top when sorting' : 'Keep folders on top', '', sw('foldersFirst'), 'folder')) +
+        row(sk === 'win' ? 'Keep folders on top when sorting' : 'Keep folders on top', '', sw('foldersFirst'), 'folder') +
+        row('Natural disasters', 'One strikes when you open a file that is not HTML', sw('disasters'), 'bolt')) +
       grp(sk === 'win' ? 'Layout' : sk === 'ubuntu' ? 'Window' : 'Window',
         row(sk === 'win' ? 'Navigation pane' : 'Sidebar', '', sw('sidebar'), 'sidebar') +
         (sk === 'mac' ? row('Path bar', '', sw('pathbar'), 'fwd') : '') +
@@ -3742,6 +3933,7 @@ function fillSettings(el) {
         row('Copy manifest.js', '', btn('copy', 'Copy', { icon: 'copy' }), 'copy') +
         row('Discard local changes', 'Folders, names and tags go back to the published version. Settings are kept.', btn('reset', 'Discard', { off: !dirty }), 'restore') +
         row(`Clear ${L('recents').toLowerCase()}`, '', btn('recents', 'Clear'), 'clock')) +
+      grp('Files on this device', row('Kept in this browser', '<span class="room">Files you make or drop in are never uploaded.</span>', btn('files', 'Add files', { icon: 'plus' }), 'inbox')) +
       grp(sk === 'win' ? 'Reset' : 'Reset',
         row('Reset everything to default', 'Removes every change and setting saved in this browser and loads the site exactly as it was published.', btn('all', sk === 'win' ? 'Reset' : 'Reset…', { danger: true }), 'power')),
     about: `<div class="sabout"><span class="app-ico ai-finder">${ic('code')}</span><h3>${esc(SITE.name)}</h3><p>${esc(SITE.tagline)}</p><small>Version 2.0 · ${esc(OS_NAME[sk])} style</small></div>` +
@@ -3754,17 +3946,20 @@ function fillSettings(el) {
   const nav = `<nav class="snav">${tabs.map(([id, l, i]) => `<button data-tab="${id}" class="${setTab === id ? 'on' : ''}">${ic(i)}<span>${l}</span></button>`).join('')}</nav>`;
   const title = (tabs.find(t => t[0] === setTab) || tabs[0])[1];
   s.innerHTML = `${nav}<div class="spane">${sk === 'win' ? `<h2>${title}</h2>` : ''}${P[setTab]}</div>`;
+  if (setTab === 'advanced') fillRoom(s);
 }
 async function resetAll() {
-  const ok = await macAlert({ title: 'Reset everything to default?', text: 'This removes every change and setting saved in this browser: folders, names, tags, trash, icon positions, style and theme. The site reloads exactly as it was published.', ok: 'Reset', danger: true });
+  const ok = await macAlert({ title: 'Reset everything to default?', text: 'This removes every change and setting saved in this browser: folders, names, tags, trash, icon positions, style, theme, and all files you made or dropped in. The site reloads exactly as it was published.', ok: 'Reset', danger: true });
   if (!ok) return;
   clearTimeout(saveTimer);
   try { localStorage.removeItem(KEY); Object.keys(sessionStorage).filter(k => k.startsWith('htmlonly')).forEach(k => sessionStorage.removeItem(k)); } catch (e) {}
-  window.removeEventListener('beforeunload', persistNow);
+  window.removeEventListener('beforeunload', persistNow); savePending = false;
+  await V.clear();
   location.hash = '';
   location.reload();
 }
-function persistNow() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
+// only write what is still waiting: a tab left open must not overwrite newer files from another tab
+function persistNow() { if (savePending) saveNow(); }
 
 /* ================================================================= ABOUT */
 let aboutTaps = 0;
@@ -4080,6 +4275,8 @@ function init() {
   setInterval(tickClock, 15000);
 
   window.addEventListener('beforeunload', persistNow);
+  bindImport();
+  loadVault();
   checkNotes();
   liveSync();
   if (!store.seen) {
